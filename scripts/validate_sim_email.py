@@ -374,6 +374,9 @@ def validate_html(
     except Exception as exc:  # Fail closed on malformed HTML.
         parser.errors.append(f"HTML parsing failed: {exc}")
 
+    if parser._style_depth:
+        parser.errors.append("Unclosed <style> block; embedded CSS must be properly closed inside <head>.")
+
     errors = list(parser.errors)
     warnings = list(parser.warnings)
 
