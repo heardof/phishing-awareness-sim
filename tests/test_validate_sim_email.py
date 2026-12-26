@@ -35,11 +35,14 @@ class ValidateSimulationEmailTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(anchors, [{"href": "link", "text": "查看通知"}])
 
-    def test_accepts_inline_css_and_table_drawn_logo(self) -> None:
+    def test_accepts_structured_information_table_and_inline_css(self) -> None:
         html = document(
-            '<table role="presentation"><tr><td style="background:#244A80;color:#fff;'
-            'font-weight:bold;padding:8px;">AC</td><td>Service Desk</td></tr></table>'
-            + anchor()
+            '<table role="presentation" style="border-collapse:collapse;width:100%;">'
+            '<tr><th align="left" style="background:#edf3f8;border:1px solid #d5dde5;padding:8px;">调整项目</th>'
+            '<th align="left" style="background:#edf3f8;border:1px solid #d5dde5;padding:8px;">调整内容</th></tr>'
+            '<tr><td style="border:1px solid #d5dde5;padding:8px;">自动归档</td>'
+            '<td style="border:1px solid #d5dde5;padding:8px;">邮件保留满12个月后进入历史归档</td></tr>'
+            '</table>' + anchor()
         )
         errors, _, _ = validate_html(html)
         self.assertEqual(errors, [])
@@ -247,13 +250,34 @@ class ValidateSimulationEmailTests(unittest.TestCase):
             "Email Subject must remain in Subject metadata",
         )
 
-    def test_rejects_all_body_heading_levels(self) -> None:
-        for level in range(1, 7):
-            with self.subTest(level=level):
-                self.assert_rejected(
-                    document(f'<h{level}>邮件标题</h{level}>' + anchor()),
-                    "body headings (h1-h6) are not allowed",
-                )
+    def test_rejects_primary_body_title_h1(self) -> None:
+        self.assert_rejected(
+            document('<h1>企业邮箱归档策略调整通知</h1>' + anchor()),
+            "Do not add a primary mail title inside the body",
+        )
+
+    def test_accepts_small_content_section_heading(self) -> None:
+        errors, _, _ = validate_html(
+            document('<h3 style="font-size:15px;color:#333333;">调整内容</h3>'
+                     '<p>本次调整如下：</p>' + anchor())
+        )
+        self.assertEqual(errors, [])
+
+    def test_rejects_subject_repeated_in_body_when_subject_supplied(self) -> None:
+        subject = "企业邮箱归档策略调整通知"
+        errors, _, _ = validate_html(
+            document('<p>各位同事：</p><p>企业邮箱归档策略调整通知，现说明如下。</p>' + anchor()),
+            subject=subject,
+        )
+        self.assertTrue(any("Email Subject is duplicated in the message body" in e for e in errors))
+
+    def test_accepts_subject_separate_from_body(self) -> None:
+        subject = "企业邮箱归档策略调整通知"
+        errors, _, _ = validate_html(
+            document('<p>各位同事：</p><p>为合理使用企业邮箱存储资源，现说明调整内容。</p>' + anchor()),
+            subject=subject,
+        )
+        self.assertEqual(errors, [])
 
     def test_accepts_body_starting_with_greeting(self) -> None:
         errors, _, _ = validate_html(
