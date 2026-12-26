@@ -19,13 +19,15 @@
 - HTML 全程左对齐。
 - 链接数量按邮件内容决定：可以没有链接，也可以有多个；如有链接，每一个 `<a>` 都必须原样使用 `href="link"`，链接文字可分别说明各自用途。
 - 不收集真实账号、密码、验证码或其他敏感信息。
+- 默认生成完整的虚构演练业务记录，不把“[金额]”“[开票日期]”等未替换占位符交付到 HTML；实际业务邮件则只使用用户提供/核实的数据。
+- 发票和费用类邮件应交代业务关联、项目明细、金额口径及税额/合计关系；合成金额必须前后一致。
 
 ## 邮件真实度与设计参考
 
 - [虚构化品牌命名手册](references/fictional-brand-naming-playbook.md)：把真实品牌灵感转化为原创虚构名称、字标和视觉方案，避免直接照搬真实机构身份。
 
 
-- [真实企业邮件内容与结构设计手册](references/realistic-business-email-playbook.md)：业务背景、影响范围、变更表格、时间安排、邮件类别和真实度验收清单。
+- [真实企业邮件内容与结构设计手册](references/realistic-business-email-playbook.md)：业务背景、影响范围、变更表格、时间安排、发票/费用邮件完整性和真实度验收清单。
 - [独立邮件样式规范](references/email-design-patterns.md)：每封邮件独立调研、风格分析和 HTML 排版要求。
 - [布局多样性手册](references/layout-diversity-playbook.md)：11 类布局家族、组件库、Design Fingerprint 和批量差异规则。
 - [HTML 视觉组件库](references/html-component-library.md)：分区标题、表格、说明区、时间表、步骤、原生 HTML 图标。
