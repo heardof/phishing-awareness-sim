@@ -57,3 +57,9 @@ python scripts/render_table_icon.py --preset shield
 - Markdown 的 ```html 围栏仅用于聊天展示，绝不能写入 HTML 文件。
 - 用户只要求生成邮件时，Subject 单独展示，HTML 代码块只放纯 HTML；用户要求“只要 HTML”时，只输出 HTML。
 - 生成后运行校验器；不通过不得交付。
+
+
+## 邮件选题关联性
+
+- [邮件选题与收件人关联性手册](references/audience-relevance-playbook.md)：先判断员工为什么会打开、为什么需要点击，再决定是否采用某个主题。
+- 全员邮件必须通过关联性评分门槛；与普通员工无关的行业报告、宏观新闻不得直接包装成全员必读邮件。
