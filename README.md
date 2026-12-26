@@ -22,6 +22,9 @@
 
 ## 邮件真实度与设计参考
 
+- [第三方品牌仿真手册](references/third-party-brand-simulation-playbook.md)：获批内部演练中的真实品牌样式调研、正文身份模拟和投递身份边界。
+
+
 - [真实企业邮件内容与结构设计手册](references/realistic-business-email-playbook.md)：业务背景、影响范围、变更表格、时间安排、邮件类别和真实度验收清单。
 - [独立邮件样式规范](references/email-design-patterns.md)：每封邮件独立调研、风格分析和 HTML 排版要求。
 - [布局多样性手册](references/layout-diversity-playbook.md)：11 类布局家族、组件库、Design Fingerprint 和批量差异规则。
