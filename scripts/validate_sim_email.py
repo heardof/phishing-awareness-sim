@@ -37,6 +37,7 @@ ZERO_WIDTH_CHARS = tuple(chr(code) for code in (0x200B, 0x200C, 0x200D, 0xFEFF, 
 MANUAL_EXTERNAL_WARNING_RE = re.compile(r"(?:外部邮件提醒|本邮件来自企业外部|此邮件来自企业外部)", re.IGNORECASE)
 MANUAL_ANTI_PHISHING_BANNER_RE = re.compile(r"(?:切勿|不要|请勿)提供.{0,12}(?:账号|账户|密码|验证码)", re.IGNORECASE)
 UNWANTED_BRAND_MASTHEAD_RE = re.compile(r"(?:青柚焕新|换新补贴服务平台)", re.IGNORECASE)
+BODY_HEADING_TAGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
 UNWANTED_STANDALONE_STATUS_LABEL_RE = re.compile(
     r"<(?:strong|b|span)\b[^>]*>\s*待确认(?:&nbsp;|\s)*\s*</(?:strong|b|span)>",
     re.IGNORECASE,
@@ -104,6 +105,11 @@ class EmailSafetyParser(HTMLParser):
         if tag_l in FORBIDDEN_TAGS:
             self.errors.append(
                 f"Forbidden tag <{tag_l}> detected; pure HTML + inline CSS mode is required."
+            )
+
+        if tag_l in BODY_HEADING_TAGS:
+            self.errors.append(
+                "Email Subject must remain in Subject metadata; body headings (h1-h6) are not allowed."
             )
 
         if tag_l == "table":

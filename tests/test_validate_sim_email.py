@@ -238,6 +238,29 @@ class ValidateSimulationEmailTests(unittest.TestCase):
             "Meta refresh redirects",
         )
 
+    def test_rejects_subject_duplicated_as_body_h1(self) -> None:
+        self.assert_rejected(
+            document(
+                '<h1>您的 2026 年度换新补贴资格待确认</h1>'
+                '<p>您好：</p>' + anchor()
+            ),
+            "Email Subject must remain in Subject metadata",
+        )
+
+    def test_rejects_all_body_heading_levels(self) -> None:
+        for level in range(1, 7):
+            with self.subTest(level=level):
+                self.assert_rejected(
+                    document(f'<h{level}>邮件标题</h{level}>' + anchor()),
+                    "body headings (h1-h6) are not allowed",
+                )
+
+    def test_accepts_body_starting_with_greeting(self) -> None:
+        errors, _, _ = validate_html(
+            document('<p>您好：</p><p>现将相关事项说明如下。</p>' + anchor())
+        )
+        self.assertEqual(errors, [])
+
     def test_rejects_manually_added_external_warning_banner(self) -> None:
         self.assert_rejected(
             document('<p>外部邮件提醒：本邮件来自企业外部</p>' + anchor()),
