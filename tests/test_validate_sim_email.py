@@ -100,6 +100,13 @@ class ValidateSimulationEmailTests(unittest.TestCase):
         errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
         self.assertTrue(any("Non-left alignment" in item for item in errors))
 
+    def test_rejects_flex_and_float_layout(self) -> None:
+        html = document(
+            '<div style="display:flex;float:right;">不应使用该布局</div>' + valid_anchor()
+        )
+        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
+        self.assertTrue(any("Non-email-safe centered/floating layout" in item for item in errors))
+
     def test_rejects_centered_container(self) -> None:
         html = document(
             '<table role="presentation" style="margin:0 auto;">'
