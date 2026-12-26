@@ -216,6 +216,18 @@ class ValidateSimulationEmailTests(unittest.TestCase):
             "CSS property 'filter' is not in the email-safe embedded CSS allowlist",
         )
 
+    def test_rejects_unsupported_inline_css_property(self) -> None:
+        self.assert_rejected(
+            document('<p style="filter:blur(4px)">文本</p>' + anchor()),
+            "CSS property 'filter' is not in the email-safe CSS allowlist",
+        )
+
+    def test_rejects_css_gradient_fallback(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<style>.section{background:linear-gradient(#fff,#eee);}</style>'),
+            "CSS gradients are not a reliable email-client fallback",
+        )
+
     def test_rejects_unclosed_embedded_css_block(self) -> None:
         self.assert_rejected(
             document(anchor(), '<style>.layout{color:#333333;'),
