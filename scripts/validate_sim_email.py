@@ -27,6 +27,7 @@ RESOURCE_ATTRIBUTES = {
     "src", "srcset", "poster", "background", "data", "action",
     "formaction", "manifest", "xlink:href",
 }
+RAW_HTTP_URL_RE = re.compile(r"""https?://[^\s"'<>]+""", re.IGNORECASE)
 CONTROL_CHARS_RE = re.compile(r"[\x00-\x20\x7f]")
 CSS_EXTERNAL_OR_ACTIVE_RE = re.compile(
     r"url\s*\(|@import\b|@font-face\b|expression\s*\(|"
@@ -272,6 +273,12 @@ def validate_html(
             errors.append(
                 f"Zero-width obfuscation character U+{ord(char):04X} detected."
             )
+
+    for match in RAW_HTTP_URL_RE.finditer(html_text):
+        candidate = match.group(0).rstrip(".,;:)]}")
+        ok, reason = is_safe_href(candidate, allowed_hosts or set())
+        if not ok:
+            errors.append(f"Unapproved URL found in HTML content: {reason}.")
 
     if not parser.anchors:
         errors.append("No <a> tag found; at least one internal simulation link is required.")
