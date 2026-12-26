@@ -210,6 +210,18 @@ class ValidateSimulationEmailTests(unittest.TestCase):
             "Non-email-safe centered/floating layout",
         )
 
+    def test_rejects_css_property_outside_supported_subset(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<style>.layout{filter:blur(4px);}</style>'),
+            "CSS property 'filter' is not in the email-safe embedded CSS allowlist",
+        )
+
+    def test_rejects_unclosed_embedded_css_block(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<style>.layout{color:#333333;'),
+            "Unclosed CSS block",
+        )
+
     def test_rejects_unsupported_media_query(self) -> None:
         self.assert_rejected(
             document(anchor(), '<style>@media (prefers-color-scheme:dark){body{color:white;}}</style>'),
