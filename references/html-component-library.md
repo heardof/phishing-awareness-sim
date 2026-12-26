@@ -46,6 +46,37 @@
 - 不依赖媒体查询才能显示的样式；媒体查询仅做移动端增强。
 - 在不能使用 `<style>` 的客户端中，内联样式仍须保持可读。
 
+## 1.1 品牌栏和状态组件（按需使用）
+
+品牌栏、服务名称、导航和状态标签可以由 HTML 表格及文字实现，不要求图片。它们是可选元素，不是固定模板。
+
+### 品牌/服务名称栏
+
+```html
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+  <tr>
+    <td align="left" style="padding:12px 16px;border-bottom:1px solid #e2e6ea;">
+      <strong style="font-size:15px;color:#263746;">[经批准的品牌/服务名称]</strong>
+      <span style="font-size:12px;color:#6b7280;">[产品或服务说明]</span>
+    </td>
+  </tr>
+</table>
+```
+
+### 状态标签
+
+```html
+<table role="presentation" cellpadding="0" cellspacing="0" border="0">
+  <tr>
+    <td bgcolor="#fff4df" style="padding:4px 9px;background-color:#fff4df;color:#8a5a12;font-size:12px;font-weight:bold;">
+      待完成
+    </td>
+  </tr>
+</table>
+```
+
+状态可替换为“处理中”“已完成”“待确认”“即将到期”等，但只能使用与当前业务场景相符的状态；没有明确状态时不显示。颜色不是唯一表达方式，必须保留文字。不要把该组件复制到每封邮件。
+
 ## 2. 标题与分区
 
 ### 蓝色竖线分区标题
@@ -233,4 +264,4 @@ python scripts/render_table_icon.py --grid "###/#+#/###" --cell-size 4 --primary
 - 复杂通知可以组合 3–5 种真正有信息价值的组件；简单往来不必强行装饰。
 - 同一批邮件要变化的是内容结构和组件组合，不只是颜色。
 - 重要内容始终以文本呈现；图标和颜色只是辅助。
-- 保留左对齐，不生成虚构品牌标头、“待确认”徽章或正文重复 Subject。
+- 保留左对齐。品牌/服务栏、Logo/文字标识、导航、状态标签/徽章都是可选组件；只在参考样式和业务状态适合时使用。正文不得重复 Subject。
