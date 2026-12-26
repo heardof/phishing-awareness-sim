@@ -120,6 +120,16 @@ class EmailSafetyParser(HTMLParser):
                 f"External resource or active CSS detected in {location}; "
                 "only self-contained inline CSS is permitted."
             )
+        for declaration in css.split(";"):
+            if ":" not in declaration:
+                continue
+            property_name = declaration.split(":", 1)[0].strip().lower()
+            if property_name and property_name not in CSS_ALLOWED_PROPERTIES:
+                self.errors.append(
+                    f"CSS property {property_name!r} is not in the email-safe CSS allowlist ({location})."
+                )
+        if re.search(r"(?:linear|radial|conic)-gradient\s*\(", css, re.IGNORECASE):
+            self.errors.append(f"CSS gradients are not a reliable email-client fallback ({location}).")
         if CSS_NON_LEFT_ALIGNMENT_RE.search(css):
             self.errors.append(
                 f"Non-left alignment or centered container detected in {location}."
