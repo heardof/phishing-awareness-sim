@@ -26,13 +26,13 @@ def valid_employee_relevance(**overrides):
     data.update(overrides)
     return data
 
-def full_reviews(*, security_clear=True, hard_stop=False, scenario_score=20, include_critical=False):
+def full_reviews(*, security_clear=True, hard_stop=False, scenario_score=20, audience_score=20, include_critical=False):
     scores = {
         "chief_designer": {"scenario_completeness": scenario_score},
         "behavior_analyst": {"copy_quality": 15},
         "business_process": {"business_completeness": 15},
         "visual_design": {"visual_design": 15},
-        "audience_awareness": {"audience_relevance": 20, "education_value": 15},
+        "audience_awareness": {"audience_relevance": audience_score, "education_value": 15},
         "security_governance": {},
     }
     return [{
@@ -148,6 +148,16 @@ class MultiAgentRuntimeContractTests(unittest.TestCase):
         long = '<html><body><p>' + ('员工请及时查看企业系统维护相关安排并确认后续工作流程。' * 40) + '</p></body></html>'
         self.assertEqual(assess_email_concision(short)["status"], "COMPACT")
         self.assertEqual(assess_email_concision(long)["status"], "TOO_LONG")
+
+
+    def test_audience_relevance_below_16_requires_revision(self):
+        result = evaluate_reviews(
+            full_reviews(audience_score=15),
+            employee_relevance=valid_employee_relevance(),
+        )
+        self.assertEqual(result["status"], "REVISION_REQUIRED")
+        self.assertIn("audience_relevance", result["weak_dimensions"])
+
 
 if __name__ == "__main__":
     unittest.main()

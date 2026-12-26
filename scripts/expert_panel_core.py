@@ -52,7 +52,7 @@ def validate_employee_relevance(assessment: Any) -> dict[str, Any]:
     }
     for key, label in required.items():
         value = assessment.get(key)
-        if not isinstance(value, str) or len(value.strip()) < 8:
+        if not isinstance(value, str) or len(value.strip()) < 5:
             errors.append(f"Missing or insufficient {label}")
     scope = assessment.get("audience_scope")
     if scope not in {"all_employees", "role_specific"}:
