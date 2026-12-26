@@ -97,8 +97,7 @@ class MultiAgentRuntimeContractTests(unittest.TestCase):
         self.assertIn("dispatching six independent reviewers concurrently", source)
         self.assertIn("set_tracing_disabled(True)", source)
 
-if __name__ == "__main__":
-    unittest.main()
+
 
 
     def test_missing_employee_relevance_assessment_blocks(self):
@@ -149,3 +148,6 @@ if __name__ == "__main__":
         long = '<html><body><p>' + ('员工请及时查看企业系统维护相关安排并确认后续工作流程。' * 40) + '</p></body></html>'
         self.assertEqual(assess_email_concision(short)["status"], "COMPACT")
         self.assertEqual(assess_email_concision(long)["status"], "TOO_LONG")
+
+if __name__ == "__main__":
+    unittest.main()
