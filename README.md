@@ -72,3 +72,23 @@ python scripts/render_table_icon.py --preset shield
 
 - [邮件选题与收件人关联性手册](references/audience-relevance-playbook.md)：先判断员工为什么会打开、为什么需要点击，再决定是否采用某个主题。
 - 全员邮件必须通过关联性评分门槛；与普通员工无关的行业报告、宏观新闻不得直接包装成全员必读邮件。
+
+
+## 多 Agent 实际运行
+
+本仓库包含真实运行器：1 个主设计 Agent + 6 个独立评审 Agent，六个评审并行执行；安全治理专家拥有独立否决权。它不是单模型的顺序角色扮演。
+
+安装与运行见 [多 Agent 实际运行指南](references/multi-agent-runtime.md)。
+
+快速启动（Windows PowerShell）：
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-agent-runtime.txt
+$env:OPENAI_API_KEY = "你的 API Key"
+python scripts/run_expert_panel.py --dry-run
+python scripts/run_expert_panel.py brief.md
+```
+
+API Key 不得提交到仓库。ChatGPT 订阅与 API 计费独立；多 Agent 并行会产生多次模型 API 调用。运行器只生成和评审，不发送邮件。
