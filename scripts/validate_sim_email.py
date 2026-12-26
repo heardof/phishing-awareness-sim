@@ -37,7 +37,7 @@ ZERO_WIDTH_CHARS = tuple(chr(code) for code in (0x200B, 0x200C, 0x200D, 0xFEFF, 
 MANUAL_EXTERNAL_WARNING_RE = re.compile(r"(?:外部邮件提醒|本邮件来自企业外部|此邮件来自企业外部)", re.IGNORECASE)
 MANUAL_ANTI_PHISHING_BANNER_RE = re.compile(r"(?:切勿|不要|请勿)提供.{0,12}(?:账号|账户|密码|验证码)", re.IGNORECASE)
 UNWANTED_BRAND_MASTHEAD_RE = re.compile(r"(?:青柚焕新|换新补贴服务平台)", re.IGNORECASE)
-BODY_HEADING_TAGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
+BODY_PRIMARY_HEADING_TAGS = {"h1"}
 UNWANTED_STANDALONE_STATUS_LABEL_RE = re.compile(
     r"<(?:strong|b|span)\b[^>]*>\s*待确认(?:&nbsp;|\s)*\s*</(?:strong|b|span)>",
     re.IGNORECASE,
@@ -79,6 +79,8 @@ class EmailSafetyParser(HTMLParser):
         self.anchors: list[dict[str, str]] = []
         self.has_table = False
         self.has_utf8_meta = False
+        self.body_text: list[str] = []
+        self.in_body = False
         self._current_anchor: dict[str, str] | None = None
 
     def _inspect_css(self, css: str, location: str) -> None:
@@ -98,6 +100,8 @@ class EmailSafetyParser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         tag_l = tag.lower()
+        if tag_l == "body":
+            self.in_body = True
         raw_tag = self.get_starttag_text() or ""
         attr_names = [(key or "").lower() for key, _ in attrs]
         attr_map = {key.lower(): (value or "") for key, value in attrs}
@@ -107,9 +111,9 @@ class EmailSafetyParser(HTMLParser):
                 f"Forbidden tag <{tag_l}> detected; pure HTML + inline CSS mode is required."
             )
 
-        if tag_l in BODY_HEADING_TAGS:
+        if tag_l in BODY_PRIMARY_HEADING_TAGS:
             self.errors.append(
-                "Email Subject must remain in Subject metadata; body headings (h1-h6) are not allowed."
+                "Do not add a primary mail title inside the body; keep the Subject in email metadata."
             )
 
         if tag_l == "table":
@@ -188,10 +192,14 @@ class EmailSafetyParser(HTMLParser):
         self.handle_endtag(tag)
 
     def handle_data(self, data: str) -> None:
+        if self.in_body:
+            self.body_text.append(data)
         if self._current_anchor is not None:
             self._current_anchor["text"] += data
 
     def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == "body":
+            self.in_body = False
         if tag.lower() == "a" and self._current_anchor is not None:
             anchor = self._current_anchor
             text = " ".join(anchor["text"].split())
@@ -211,9 +219,12 @@ class EmailSafetyParser(HTMLParser):
 
 
 def validate_html(
-    html_text: str,
+    html_text: str, subject: str | None = None
 ) -> tuple[list[str], list[str], list[dict[str, str]]]:
-    """Return (errors, warnings, anchors) for a self-contained email document."""
+    """Return (errors, warnings, anchors) for a self-contained email document.
+
+    When Subject is supplied, reject an exact duplicate in the rendered body.
+    """
     parser = EmailSafetyParser()
     try:
         parser.feed(html_text)
@@ -223,6 +234,12 @@ def validate_html(
 
     errors = list(parser.errors)
     warnings = list(parser.warnings)
+
+    if subject:
+        normalized_subject = " ".join(subject.split()).casefold()
+        normalized_body = " ".join(" ".join(parser.body_text).split()).casefold()
+        if normalized_subject and normalized_subject in normalized_body:
+            errors.append("Email Subject is duplicated in the message body; keep it only in Subject metadata.")
 
     for char in ZERO_WIDTH_CHARS:
         if char in html_text:
@@ -264,6 +281,10 @@ def main(argv: list[str]) -> int:
         description="Validate pure-HTML email safety, exact href, and left alignment."
     )
     arg_parser.add_argument("html_file", help="Path to generated HTML email file.")
+    arg_parser.add_argument(
+        "--subject",
+        help="Optional Subject value; when supplied, reject an exact duplicate in the HTML body.",
+    )
     args = arg_parser.parse_args(argv)
 
     target = Path(args.html_file)
@@ -277,7 +298,7 @@ def main(argv: list[str]) -> int:
         print(f"[ERROR] Could not read UTF-8 HTML: {exc}", file=sys.stderr)
         return 2
 
-    errors, warnings, anchors = validate_html(content)
+    errors, warnings, anchors = validate_html(content, subject=args.subject)
 
     print(f"=== Pure HTML Simulation Email Validation: {target.name} ===")
     print(f"Found {len(anchors)} <a> link(s):")
