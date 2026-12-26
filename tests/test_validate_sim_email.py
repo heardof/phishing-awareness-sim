@@ -100,7 +100,7 @@ class ValidateSimulationEmailTests(unittest.TestCase):
             '<a href="{{SIMULATION_URL}}">查看</a>'
         )
         errors, _, _ = validate_html(html)
-        self.assertTrue(any("Image tags are disabled" in item for item in errors))
+        self.assertTrue(any("Image tags are not allowed" in item for item in errors))
         self.assertTrue(any("Resource/redirect attribute" in item for item in errors))
 
     def test_rejects_forms_and_scripts(self) -> None:
@@ -115,6 +115,13 @@ class ValidateSimulationEmailTests(unittest.TestCase):
     def test_rejects_missing_link(self) -> None:
         errors, _, _ = validate_html(document("<p>普通内容</p>"))
         self.assertTrue(any("No <a> tag" in item for item in errors))
+
+    def test_rejects_public_url_in_visible_text(self) -> None:
+        html = document(
+            '通知地址：https://example.com/open <a href="{{SIMULATION_URL}}">内部入口</a>'
+        )
+        errors, _, _ = validate_html(html)
+        self.assertTrue(any("Unapproved URL found in HTML content" in item for item in errors))
 
     def test_rejects_meta_refresh(self) -> None:
         html = (
