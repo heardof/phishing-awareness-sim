@@ -372,10 +372,15 @@ class EmailSafetyParser(HTMLParser):
 
 
 def validate_html(
-    html_text: str, subject: str | None = None
+    html_text: str,
+    subject: str | None = None,
+    require_link: bool = False,
 ) -> tuple[list[str], list[str], list[dict[str, str]]]:
     """Return (errors, warnings, anchors) for a self-contained email document.
 
+    Zero, one, or multiple anchors are allowed by default. When an anchor exists,
+    its fixed href and accessible visible label are validated individually.
+    Set require_link=True only when the email specification requires a link.
     When Subject is supplied, reject an exact duplicate in the rendered body.
     """
     parser = EmailSafetyParser()
@@ -425,8 +430,8 @@ def validate_html(
             f"External or network URL is not permitted in email HTML: {match.group(0)!r}."
         )
 
-    if not parser.anchors:
-        errors.append('No <a> tag found; include the exact fixed <a href="link"> form.')
+    if require_link and not parser.anchors:
+        errors.append('This email requires at least one link using the exact fixed <a href="link"> form.')
     if "<!doctype html" not in html_text.lower():
         errors.append("Missing <!DOCTYPE html> declaration.")
     if not parser.has_utf8_meta:
@@ -446,6 +451,11 @@ def main(argv: list[str]) -> int:
         "--subject",
         help="Optional Subject value; when supplied, reject an exact duplicate in the HTML body.",
     )
+    arg_parser.add_argument(
+        "--require-link",
+        action="store_true",
+        help="Require at least one anchor; by default, zero or more links are allowed.",
+    )
     args = arg_parser.parse_args(argv)
 
     target = Path(args.html_file)
@@ -459,7 +469,9 @@ def main(argv: list[str]) -> int:
         print(f"[ERROR] Could not read UTF-8 HTML: {exc}", file=sys.stderr)
         return 2
 
-    errors, warnings, anchors = validate_html(content, subject=args.subject)
+    errors, warnings, anchors = validate_html(
+        content, subject=args.subject, require_link=args.require_link
+    )
 
     print(f"=== Pure HTML Simulation Email Validation: {target.name} ===")
     print(f"Found {len(anchors)} <a> link(s):")
