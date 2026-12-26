@@ -80,7 +80,11 @@ def is_safe_href(href: str, allowed_hosts: set[str] | None = None) -> tuple[bool
         return False, f"Host is not an approved internal host: {host}"
     if parsed.scheme.lower() == "http" and host not in {"localhost", "127.0.0.1", "::1"}:
         return False, "HTTPS is required for non-local internal hosts"
-    if parsed.port is not None and not (1 <= parsed.port <= 65535):
+    try:
+        port = parsed.port
+    except ValueError:
+        return False, "Invalid URL port"
+    if port is not None and not (1 <= port <= 65535):
         return False, "Invalid URL port"
     return True, "Approved internal simulation URL"
 
