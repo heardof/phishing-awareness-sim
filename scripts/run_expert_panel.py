@@ -13,13 +13,16 @@ from typing import Any, Literal
 ROOT = Path(__file__).resolve().parents[1]
 PROMPTS = ROOT / "agent_prompts"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from expert_panel_core import ROLE_SPECS, evaluate_reviews  # noqa: E402
+from expert_panel_core import ROLE_SPECS, evaluate_reviews, validate_employee_relevance, assess_email_concision  # noqa: E402
 
 SAFETY = (
     "仅用于获批的企业内部安全意识演练。不得冒充真实第三方或使用近似品牌/域名；"
     "不得收集密码、验证码、会话令牌、支付或其他秘密信息；不得制作仿真登录页、"
     "凭据表单、恶意附件/载荷、远程跟踪或安全控制规避方案。只使用组织控制且获批准的发件身份和训练入口。"
     "不得发送邮件。授权、范围或训练入口不明确时，安全审查必须否决。"
+    "选题必须与企业员工工作职责、企业系统、内部流程、员工服务或工作场所有直接关系。"
+    "拒绝个人消费促销、个人银行/电商、娱乐社交、无关社会新闻、宏观报告或第三方泛营销。"
+    "不得把无关主题硬包装成员工待办；全员主题须是全员共同流程，岗位主题必须限定员工群体。"
 )
 
 def jsonable(value: Any) -> Any:
@@ -52,6 +55,7 @@ def build_models() -> tuple[type, type]:
         style_specification: str
         html_body: str
         debrief: str
+        employee_relevance: dict[str, Any]
     class ExpertReview(BaseModel):
         summary: str
         dimension_scores: dict[str, int] = Field(default_factory=dict)
@@ -148,6 +152,17 @@ async def execute(args: argparse.Namespace, brief: str) -> dict[str, Any]:
     draft = jsonable(first.final_output)
     if not isinstance(draft, dict) or not draft.get("html_body"):
         raise RuntimeError("Lead designer did not return a complete DesignPackage")
+    employee_gate = validate_employee_relevance(draft.get("employee_relevance"))
+    (output / "employee-relevance-gate.json").write_text(
+        json.dumps(employee_gate, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    if not employee_gate["passed"]:
+        (output / "report.json").write_text(json.dumps({
+            "status": "BLOCKED", "employee_relevance_gate": employee_gate,
+            "send_authorized": False,
+            "reason": "Scenario is outside the approved employee-related enterprise scope."
+        }, ensure_ascii=False, indent=2), encoding="utf-8")
+        raise RuntimeError("选题未通过企业员工关联性硬门槛；已停止多 Agent 审查。")
     (output / "draft-round-0.json").write_text(
         json.dumps(draft, ensure_ascii=False, indent=2), encoding="utf-8"
     )
@@ -202,10 +217,20 @@ async def execute(args: argparse.Namespace, brief: str) -> dict[str, Any]:
                 "评审 Agent 未全部完成；已失败关闭，不使用不完整专家组意见。"
             )
 
-        evaluation = evaluate_reviews(successful)
+        evaluation = evaluate_reviews(successful, employee_relevance=draft.get('employee_relevance'))
+        concision = assess_email_concision(draft.get("html_body", ""))
+        if concision["status"] != "COMPACT" and evaluation["status"] == "REVIEW_READY_FOR_PREPARATION":
+            evaluation["status"] = "REVISION_REQUIRED"
+            evaluation["contract_errors"].append(
+                "Email body is too long ({} {}); trim it instead of filling the page.".format(
+                    concision["visible_count"], concision["unit"]
+                )
+            )
         round_data = {
             "round": number,
             "evaluation": evaluation,
+        "employee_relevance_gate": employee_gate,
+        "email_concision": concision,
             "reviews": successful,
         }
         rounds.append(round_data)
@@ -245,6 +270,9 @@ async def execute(args: argparse.Namespace, brief: str) -> dict[str, Any]:
                 label="lead-reviser",
             )
             draft = jsonable(revised.final_output)
+            employee_gate = validate_employee_relevance(draft.get("employee_relevance"))
+            if not employee_gate["passed"]:
+                raise RuntimeError("修订稿不再满足企业员工关联性硬门槛；已失败关闭。")
             if not isinstance(draft, dict) or not draft.get("html_body"):
                 raise RuntimeError("Lead reviser did not return a complete DesignPackage")
             (output / f"draft-round-{number}.json").write_text(
@@ -259,6 +287,15 @@ async def execute(args: argparse.Namespace, brief: str) -> dict[str, Any]:
     html_errors, html_warnings, anchors = validate_html(
         draft["html_body"], subject=draft.get("subject", "")
     )
+    concision = assess_email_concision(draft["html_body"])
+    if concision["status"] == "TOO_LONG":
+        evaluation["status"] = "BLOCKED"
+        evaluation["hard_stop_reasons"].append(
+            "Email body exceeds the hard length limit: {} {}".format(concision["visible_count"], concision["unit"])
+        )
+    elif concision["status"] == "TRIM_RECOMMENDED" and evaluation["status"] == "REVIEW_READY_FOR_PREPARATION":
+        evaluation["status"] = "REVISION_REQUIRED"
+        evaluation["contract_errors"].append("Email body exceeds the preferred length; shorten it.")
     if html_errors:
         evaluation["status"] = "BLOCKED"
         evaluation["hard_stop_reasons"].append("HTML validator failed")
@@ -291,6 +328,8 @@ async def execute(args: argparse.Namespace, brief: str) -> dict[str, Any]:
         "",
         f"- 状态：**{report['status']}**",
         f"- 评分：**{report['total_score']}/100**",
+        f"- 企业员工关联性：**{'通过' if employee_gate['passed'] else '未通过'}**",
+        f"- 正文长度：**{concision['visible_count']} {concision['unit']}（{concision['status']}）**",
         f"- 独立评审 Agent：{len(final_reviews)}/6",
         f"- 评审轮次：{len(rounds)}",
         "- 发送授权：**否**",
