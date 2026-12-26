@@ -90,7 +90,8 @@ description: >-
 - 同批超过 10 封：每增加 5 封至少增加 2 个布局家族；任何单一布局不得超过总数的 20%。
 - 不允许所有邮件都固定使用“称呼 + 两段说明 + 两列表格 + 蓝色链接 + 服务台签名”这一条内容顺序。
 - 必须改变主要信息组织组件：可按内容选择对照表、时间轴、三列表、编号步骤、检查清单、问答块、摘要信息行、分区简报、项目列表或进度表。不得仅换表头颜色、字段文字或边框样式。
-- 在批量生成后运行 `python scripts/check_email_diversity.py emails/*.html`。相似度达到 0.88 或更高的邮件对视为重复风险，必须重做其中至少一封的布局后重新检查。
+- 在批量生成后运行 `python scripts/check_email_diversity.py emails/*.html
+python -m unittest discover -s tests -v`。相似度达到 0.88 或更高的邮件对视为重复风险，必须重做其中至少一封的布局后重新检查。
 - 结构检测通过不代表设计合格；仍须人工核对独立调研记录和 Design Fingerprint，禁止通过插入无意义 HTML 标签规避检查。
 
 ### Subject 只放在邮件主题字段，正文禁止重复标题
@@ -156,11 +157,22 @@ description: >-
 
 ## 5. 纯 HTML 与零外部资源
 
-最终邮件只能由 HTML 结构和元素内联的 CSS 样式构成。
+最终邮件由 HTML 结构和写在 HTML 内部的 CSS 构成，不需要独立的 `.css` 文件。
 
-允许：标准 HTML 元素、表格布局、元素内联 CSS、系统字体、普通文字，以及确有必要时由 `table` / `tr` / `td` 组成的简单几何图案。
+允许：
+- 标准 HTML 元素、邮件表格布局、元素内联 CSS（`style=""`）。
+- 受控的 HTML 内嵌 CSS：允许在 `<head>` 内使用 `<style type="text/css">`，仅使用简单元素/class/id 选择器和邮件安全属性。
+- 仅用于移动端增强的基础宽度媒体查询：`@media screen/all and (min-width/max-width: Npx)`。
+- 系统字体、普通文字、HTML 表格像素图标和简单 CSS 几何装饰。
 
-禁止：`<img>`、`<picture>`、SVG、Canvas、Base64 图片、Data URI、远程图片、背景图片、外部 CSS、`<style>` 块、外部字体、`@font-face`、脚本、iframe、表单、输入框、CSS `url()`、`@import` 和任何远程资源请求。
+CSS 必须遵守：
+- 关键样式始终写在元素内联 `style=""` 中；内嵌 `<style>` 只能作为增强，剥离后邮件仍须可读。
+- 所有 `<style>` 块只能放在 `<head>`，合计不超过 16,384 个字符，并通过 CSS 语法校验。
+- 只用邮件客户端较常见的字体、颜色、背景色、边框、宽高、padding、简单 margin、行高、文字装饰、表格属性和基础 display 值。
+- 所有内容和文字保持左对齐；不使用居中容器。
+- 移动端媒体查询只能优化布局，不能作为核心内容出现的必要条件。
+
+禁止：`<img>`、`<picture>`、SVG、Canvas、Base64 图片、Data URI、远程图片、背景图片、外部 CSS、`<link rel="stylesheet">`、外部字体、`@font-face`、`@import`、CSS `url()`、脚本、iframe、表单、输入框、事件处理器、Flexbox、Grid、绝对/固定定位、浮动、CSS 伪元素绘图和任何远程资源请求。
 
 邮件排版：
 
@@ -169,6 +181,8 @@ description: >-
 - 使用适合邮件客户端的 HTML 表格进行外层排版；信息内容需要结构化时，也允许使用内层数据表格。
 - 可使用简洁表头、细边框、浅色行底和适度留白；不得使用居中容器、Flex、Grid、绝对定位或浮动布局。
 - 使用系统字体和清晰的字号层级；不强制所有内容都采用无样式纯文本。
+
+图标及常用 HTML 视觉组件示例见 `references/html-component-library.md`；客户端兼容和 CSS 退化策略见 `references/email-client-compatibility.md`。图标工具输出由 HTML 表格像素组成，不得使用 SVG 或外部资源。
 
 ## 6. 固定链接写法
 
@@ -198,7 +212,7 @@ python -m unittest discover -s tests -v
 python scripts/check_email_diversity.py emails/*.html
 ```
 
-校验必须确认：Subject 仅存在于独立主题字段，正文不得重复 Subject 且不包含 h1 主标题；允许有意义的 h2-h6 分区小标题；所有锚点只使用精确的 `href="link"`；不存在外部网络资源、图片、SVG、Base64、Data URI、样式块、外部 CSS/字体、脚本、表单、iframe、事件处理器、零宽字符和未解析模板变量；全部布局左对齐；包含 UTF-8 元信息和邮件表格布局。
+校验必须确认：Subject 仅存在于独立主题字段，正文不得重复 Subject 且不包含 h1 主标题；允许有意义的 h2-h6 分区小标题；所有锚点只使用精确的 `href="link"`；不存在外部网络资源、图片、SVG、Base64、Data URI、外部 CSS/字体、危险样式规则、脚本、表单、iframe、事件处理器、零宽字符和未解析模板变量；内嵌 CSS 必须位于 head 并通过受控 CSS 子集检查；全部布局左对齐；包含 UTF-8 元信息和邮件表格布局。
 
 ## 9. 标准交付
 
