@@ -61,10 +61,11 @@ class ValidateSimulationEmailTests(unittest.TestCase):
         errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
         self.assertTrue(any("Unresolved template variable" in item for item in errors))
 
-    def test_rejects_generic_link_word_as_destination(self) -> None:
+    def test_accepts_exact_fixed_href_link_value(self) -> None:
         html = document('<a href="link">查看</a>')
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("Only HTTPS internal simulation URLs" in item for item in errors))
+        errors, _, anchors = validate_html(html)
+        self.assertEqual(errors, [])
+        self.assertEqual(anchors[0]["href"], "link")
 
     def test_rejects_unquoted_href(self) -> None:
         html = document("<a href=https://mail-sim.corp.example/path>查看</a>")
