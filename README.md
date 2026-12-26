@@ -47,3 +47,13 @@ python scripts/check_email_diversity.py emails/*.html
 ```bash
 python scripts/render_table_icon.py --preset shield
 ```
+
+
+## 输出格式硬性要求
+
+- 邮件元数据（类型、发件方、Subject）与 HTML 正文严格分离。
+- HTML 正文只包含完整 HTML 文档：从 `<!DOCTYPE html>` 到 `</html>`。
+- 禁止把“邮件类型：”“发件方：”“邮件主题：”“HTML 邮件正文：”或“以下是正文”等说明写进 HTML。
+- Markdown 的 ```html 围栏仅用于聊天展示，绝不能写入 HTML 文件。
+- 用户只要求生成邮件时，Subject 单独展示，HTML 代码块只放纯 HTML；用户要求“只要 HTML”时，只输出 HTML。
+- 生成后运行校验器；不通过不得交付。
