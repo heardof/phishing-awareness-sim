@@ -439,9 +439,39 @@ class ValidateSimulationEmailTests(unittest.TestCase):
         errors, _, _ = validate_html(html)
         self.assertTrue(any("No <table> layout" in item for item in errors))
 
-    def test_rejects_missing_anchor(self) -> None:
-        errors, _, _ = validate_html(document("<p>没有链接</p>"))
-        self.assertTrue(any("No <a> tag" in item for item in errors))
+    def test_accepts_email_without_links_when_not_required(self) -> None:
+        errors, warnings, anchors = validate_html(document("<p>本邮件仅作信息告知。</p>"))
+        self.assertEqual(errors, [])
+        self.assertEqual(anchors, [])
+
+    def test_can_require_at_least_one_link_explicitly(self) -> None:
+        errors, _, _ = validate_html(
+            document("<p>本邮件需要提供查询入口。</p>"),
+            require_link=True,
+        )
+        self.assertTrue(any("requires at least one link" in item for item in errors))
+
+    def test_accepts_multiple_links_with_same_fixed_href(self) -> None:
+        body = (
+            '<p>可查看 <a href="link">维护时间安排</a>。</p>'
+            '<p>操作方式请参考 <a href="link">操作说明</a>。</p>'
+            '<p>如需协助，请 <a href="link">提交服务请求</a>。</p>'
+        )
+        errors, _, anchors = validate_html(document(body))
+        self.assertEqual(errors, [])
+        self.assertEqual(
+            [item["text"] for item in anchors],
+            ["维护时间安排", "操作说明", "提交服务请求"],
+        )
+        self.assertEqual([item["href"] for item in anchors], ["link", "link", "link"])
+
+    def test_rejects_one_invalid_href_among_multiple_links(self) -> None:
+        body = (
+            '<p><a href="link">正确链接</a></p>'
+            '<p><a href="/wrong">不允许的链接</a></p>'
+        )
+        errors, _, _ = validate_html(document(body))
+        self.assertTrue(any("only permitted href value is exactly" in item for item in errors))
 
 
 if __name__ == "__main__":
