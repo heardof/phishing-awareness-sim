@@ -143,8 +143,7 @@ class EmailSafetyParser(HTMLParser):
 
     def _inspect_stylesheet(self, css: str) -> None:
         """Allow a deliberately small, email-safe CSS subset in <head>."""
-        cleaned = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
-        if len(cleaned) > CSS_STYLE_BLOCK_MAX_CHARS:
+        if len(css) > CSS_STYLE_BLOCK_MAX_CHARS:
             self.errors.append(
                 f"Embedded CSS exceeds {CSS_STYLE_BLOCK_MAX_CHARS} characters; "
                 "keep the Gmail style block within its documented limit."
