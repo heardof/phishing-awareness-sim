@@ -6,8 +6,9 @@
 
 - 默认面向全体员工。
 - 每封邮件必须独立调研样式、生成独立 Style Specification 并重新编写 HTML；不复用通用模板。
+- 默认采用简洁、自然的普通邮件排版，不制作花哨的营销页或仪表盘。
+- 不自动在 HTML 正文中添加“外部邮件提醒”横幅或“切勿提供账号密码”提示；但必须原样保留邮件客户端/网关自动注入的安全提示，不得隐藏或规避。
 - 可研究真实邮件的通用排版规律，但不得复制真实第三方 Logo、商标、签名、身份或仿冒域名。
-- 外部来信使用虚构通用身份，并保留邮件客户端/网关的外部发件提醒。
 - 所有邮件仅由 HTML 和内联 CSS 构成；不加载外部资源。
 - 禁止图片、SVG、Base64、Data URI、外部 CSS、外部字体、脚本、表单、iframe 和远程跟踪资源。
 - HTML 全程左对齐。
@@ -16,8 +17,6 @@
 
 ## 校验
 
-需要 Python 3.10 或更高版本，仅使用标准库。
-
 ```bash
 python scripts/validate_sim_email.py generated_email.html
 python -m unittest discover -s tests -v
@@ -25,7 +24,7 @@ python -m unittest discover -s tests -v
 
 ## 可选表格图案工具
 
-只有当前邮件的独立设计确实需要时才使用；图案由 HTML 表格单元格绘制，不使用图片或 SVG。
+只有当前邮件的独立设计确实需要时才使用。默认不需要 Logo 或图标；图案由 HTML 表格单元格绘制，不使用图片或 SVG。
 
 ```bash
 python scripts/render_table_icon.py --preset shield
