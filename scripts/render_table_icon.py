@@ -9,6 +9,7 @@ consistently across Outlook (Word engine), Gmail, Exchange, Feishu, and WeCom.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 
 PRESETS: dict[str, list[str]] = {
@@ -78,6 +79,73 @@ PRESETS: dict[str, list[str]] = {
         "#########",
         "....+....",
     ],
+    "calendar": [
+        "#########",
+        "#++#++#+#",
+        "#########",
+        "#.......#",
+        "#.##....#",
+        "#....##.#",
+        "#.......#",
+        "#########",
+    ],
+    "folder": [
+        "#########",
+        "##+++####",
+        "#########",
+        "##++++++#",
+        "#+++++++#",
+        "#+++++++#",
+        "#########",
+    ],
+    "user": [
+        "...###...",
+        "..#####..",
+        "..#####..",
+        "...###...",
+        ".#######.",
+        "#########",
+        "#########",
+    ],
+    "clock": [
+        "..#####..",
+        ".##...##.",
+        "##.....##",
+        "##..#..##",
+        "##..##.##",
+        "##.....##",
+        ".##...##.",
+        "..#####..",
+    ],
+    "info": [
+        "..#####..",
+        ".#######.",
+        "###...###",
+        "###..####",
+        "###..####",
+        "###..####",
+        ".#######.",
+        "..#####..",
+    ],
+    "warning": [
+        "....#....",
+        "...###...",
+        "..#####..",
+        "..##+##..",
+        ".###+###.",
+        ".###+###.",
+        "#########",
+    ],
+    "download": [
+        "....#....",
+        "....#....",
+        "....#....",
+        "##..#..##",
+        ".##.#.##.",
+        "..#####..",
+        "...###...",
+        "....#....",
+    ],
 }
 
 
@@ -89,11 +157,22 @@ def render_table_icon(
     accent: str = "#0EA5E9",
     wrap_bg: str | None = None,
     wrap_padding: int = 6,
-    wrap_radius: int = 8,
+    wrap_radius: int = 0,
 ) -> str:
-    """Render an ASCII matrix into a pure HTML <table> icon."""
+    """Render an ASCII matrix into a self-contained, decorative HTML table icon."""
     if not rows:
         raise ValueError("Grid rows cannot be empty.")
+    for name, color in (("primary", primary), ("secondary", secondary), ("accent", accent)):
+        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
+            raise ValueError(f"{name} color must be a six-digit hex value.")
+    if wrap_bg and not re.fullmatch(r"#[0-9A-Fa-f]{6}", wrap_bg):
+        raise ValueError("wrap background must be a six-digit hex value.")
+    if not 1 <= cell_size <= 12:
+        raise ValueError("cell_size must be between 1 and 12 pixels.")
+    if not 0 <= wrap_padding <= 24 or not 0 <= wrap_radius <= 16:
+        raise ValueError("wrap padding/radius is outside the supported range.")
+    if any(set(row) - {".", "#", "+", "*"} for row in rows):
+        raise ValueError("Grid may only contain '.', '#', '+', and '*' characters.")
 
     width = max(len(r) for r in rows)
     color_map = {
@@ -117,7 +196,7 @@ def render_table_icon(
         tr_blocks.append(f"  <tr>{''.join(td_blocks)}</tr>")
 
     inner_table = (
-        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" '
+        '<table role="presentation" aria-hidden="true" cellpadding="0" cellspacing="0" border="0" '
         'style="border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;">\n'
         + "\n".join(tr_blocks)
         + "\n</table>"
@@ -127,7 +206,7 @@ def render_table_icon(
         return inner_table
 
     return (
-        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" '
+        '<table role="presentation" aria-hidden="true" cellpadding="0" cellspacing="0" border="0" '
         'style="border-collapse:collapse;">\n'
         f'  <tr>\n    <td align="left" valign="middle" bgcolor="{wrap_bg}" '
         f'style="background-color:{wrap_bg};padding:{wrap_padding}px;border-radius:{wrap_radius}px;">\n'
@@ -141,7 +220,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument(
         "--preset",
         choices=sorted(PRESETS.keys()),
-        default="quad-brand",
+        default="doc",
         help="Built-in geometric/pixel icon preset.",
     )
     parser.add_argument(
