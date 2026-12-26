@@ -244,6 +244,23 @@ class ValidateSimulationEmailTests(unittest.TestCase):
             "Do not hardcode an external-sender warning banner",
         )
 
+    def test_rejects_unwanted_brand_platform_masthead(self) -> None:
+        masthead = (
+            '<table role="presentation"><tr><td><strong>青柚焕新</strong><br>'
+            '换新补贴服务平台 · 服务提醒</td></tr></table>'
+            '<table role="presentation"><tr><td><strong>待确认</strong></td></tr></table>'
+        )
+        self.assert_rejected(
+            document(masthead + anchor()),
+            "Do not generate a decorative brand/platform masthead",
+        )
+
+    def test_rejects_standalone_pending_status_badge(self) -> None:
+        self.assert_rejected(
+            document('<span style="background:#fff2cc;padding:4px">待确认</span>' + anchor()),
+            "Do not add a standalone decorative status label",
+        )
+
     def test_rejects_generic_anti_phishing_footer_in_body(self) -> None:
         self.assert_rejected(
             document('<p>温馨提醒：切勿提供账号、密码或验证码</p>' + anchor()),
