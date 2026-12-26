@@ -18,6 +18,11 @@
 - 链接只允许用户指定的固定形式：`<a href="link">链接文字</a>`，必须原样保留 `href="link"`。
 - 不收集真实账号、密码、验证码或其他敏感信息。
 
+## 邮件真实度与设计参考
+
+- [真实企业邮件内容与结构设计手册](references/realistic-business-email-playbook.md)：业务背景、影响范围、变更表格、时间安排、邮件类别和真实度验收清单。
+- [独立邮件样式规范](references/email-design-patterns.md)：每封邮件独立调研、风格分析和 HTML 排版要求。
+
 ## 校验
 
 ```bash
