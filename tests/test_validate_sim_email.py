@@ -247,7 +247,7 @@ class ValidateSimulationEmailTests(unittest.TestCase):
                 '<h1>您的 2026 年度换新补贴资格待确认</h1>'
                 '<p>您好：</p>' + anchor()
             ),
-            "Email Subject must remain in Subject metadata",
+            "Do not add a primary mail title inside the body",
         )
 
     def test_rejects_primary_body_title_h1(self) -> None:
