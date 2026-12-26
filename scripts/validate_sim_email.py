@@ -36,6 +36,11 @@ UNRESOLVED_TEMPLATE_RE = re.compile(
 ZERO_WIDTH_CHARS = tuple(chr(code) for code in (0x200B, 0x200C, 0x200D, 0xFEFF, 0x2060))
 MANUAL_EXTERNAL_WARNING_RE = re.compile(r"(?:外部邮件提醒|本邮件来自企业外部|此邮件来自企业外部)", re.IGNORECASE)
 MANUAL_ANTI_PHISHING_BANNER_RE = re.compile(r"(?:切勿|不要|请勿)提供.{0,12}(?:账号|账户|密码|验证码)", re.IGNORECASE)
+UNWANTED_BRAND_MASTHEAD_RE = re.compile(r"(?:青柚焕新|换新补贴服务平台)", re.IGNORECASE)
+UNWANTED_STANDALONE_STATUS_LABEL_RE = re.compile(
+    r"<(?:strong|b|span)\\b[^>]*>\\s*待确认(?:&nbsp;|\\s)*\\s*</(?:strong|b|span)>",
+    re.IGNORECASE,
+)
 CSS_EXTERNAL_OR_ACTIVE_RE = re.compile(
     r"url\s*\(|@import\b|@font-face\b|expression\s*\(|"
     r"behavior\s*:|-moz-binding|image-set\s*\(",
