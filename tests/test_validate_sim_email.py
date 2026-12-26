@@ -418,6 +418,24 @@ class ValidateSimulationEmailTests(unittest.TestCase):
             "Unresolved template variable",
         )
 
+    def test_rejects_chinese_invoice_field_placeholders(self) -> None:
+        for placeholder in ("[金额]", "[开票日期]", "[发票号码]", "[订单号]", "[税额]"):
+            with self.subTest(placeholder=placeholder):
+                self.assert_rejected(
+                    document(f'<p>{placeholder}</p>' + anchor()),
+                    "Unresolved template variable or field placeholder",
+                )
+
+    def test_accepts_complete_consistent_invoice_sample_values(self) -> None:
+        body = (
+            '<p>关联订单：DD-20261218-00421</p>'
+            '<p>票据服务流水号：PX-20261224-07318</p>'
+            '<p>未税金额：¥2,480.00；税率：6%；税额：¥148.80；'
+            '价税合计：¥2,628.80</p>' + anchor("", "查看票据明细")
+        )
+        errors, _, _ = validate_html(document(body))
+        self.assertEqual(errors, [])
+
     def test_rejects_zero_width_character(self) -> None:
         self.assert_rejected(
             document("<p>te\u200bxt</p>" + anchor()),
