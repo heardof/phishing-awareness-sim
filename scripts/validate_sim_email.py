@@ -33,6 +33,12 @@ RAW_URL_RE = re.compile(
 UNRESOLVED_TEMPLATE_RE = re.compile(
     r"(\{\{[^{}]+\}\}|\x24\{[^{}]+\}|\[\[[^\]]+\]\])"
 )
+UNRESOLVED_FIELD_PLACEHOLDER_RE = re.compile(
+    r"\[(?:金额|税额|价税合计|发票号(?:码)?|开票日期|购买方|销售方|订单号|"
+    r"业务编号|项目名称|数量|单价|税率|收件人|公司名称|联系人|部门|日期|时间|"
+    r"请填写[^\]]*|待填写[^\]]*|待补充[^\]]*|placeholder|amount|invoice\s*number|date)\]",
+    re.IGNORECASE,
+)
 ZERO_WIDTH_CHARS = tuple(chr(code) for code in (0x200B, 0x200C, 0x200D, 0xFEFF, 0x2060))
 MANUAL_EXTERNAL_WARNING_RE = re.compile(r"(?:外部邮件提醒|本邮件来自企业外部|此邮件来自企业外部)", re.IGNORECASE)
 MANUAL_ANTI_PHISHING_BANNER_RE = re.compile(r"(?:切勿|不要|请勿)提供.{0,12}(?:账号|账户|密码|验证码)", re.IGNORECASE)
@@ -426,8 +432,11 @@ def validate_html(
                 f"Zero-width obfuscation character U+{ord(char):04X} detected."
             )
 
-    if UNRESOLVED_TEMPLATE_RE.search(html_text):
-        errors.append("Unresolved template variable or placeholder detected in HTML.")
+    if UNRESOLVED_TEMPLATE_RE.search(html_text) or UNRESOLVED_FIELD_PLACEHOLDER_RE.search(html_text):
+        errors.append(
+            "Unresolved template variable or field placeholder detected in HTML; "
+            "complete the field with supported facts or synthetic simulation data, or remove the row."
+        )
 
     if MANUAL_EXTERNAL_WARNING_RE.search(html_text):
         errors.append("Do not hardcode an external-sender warning banner in the email body; retain gateway/client-injected warnings separately.")
