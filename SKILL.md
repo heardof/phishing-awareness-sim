@@ -3,7 +3,7 @@ name: phishing-awareness-sim
 description: >-
   Generate varied, left-aligned HTML emails for authorized company-wide security
   awareness simulations. Distinguish internal and external sender structures,
-  use real company-owned intranet destinations, and validate email HTML strictly.
+  preserve the exact user-specified <a href="link"> anchor form, and validate HTML.
   Never collect credentials or impersonate real third parties or employees.
 ---
 
