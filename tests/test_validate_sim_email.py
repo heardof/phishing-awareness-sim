@@ -60,6 +60,18 @@ class ValidateSimulationEmailTests(unittest.TestCase):
         errors, _, _ = validate_html(html)
         self.assertTrue(any("Unsafe <a> href" in item for item in errors))
 
+    def test_rejects_invalid_internal_url_port(self) -> None:
+        html = document(
+            '<a href="https://training.company.internal:wrong/track">查看</a>'
+        )
+        errors, _, _ = validate_html(html)
+        self.assertTrue(any("Invalid URL port" in item for item in errors))
+
+    def test_rejects_hash_only_href(self) -> None:
+        html = document('<a href="#">查看</a>')
+        errors, _, _ = validate_html(html)
+        self.assertTrue(any("Only HTTPS internal simulation URLs" in item for item in errors))
+
     def test_rejects_empty_href(self) -> None:
         html = document('<a href="">查看</a>')
         errors, _, _ = validate_html(html)
