@@ -27,7 +27,7 @@ RESOURCE_ATTRIBUTES = {
     "formaction", "manifest", "xlink:href",
 }
 RAW_HTTP_URL_RE = re.compile(r"""https?://[^\s"'<>]+""", re.IGNORECASE)
-UNRESOLVED_TEMPLATE_RE = re.compile(r"\\{\\{\\s*[^{}]+\\s*\\}\\}|\\$\\{[^{}]+\\}|\\[\\[[^\\]]+\\]\\]")
+UNRESOLVED_TEMPLATE_RE = re.compile(r"(\{\{[^{}]+\}\}|\$\{[^{}]+\}|\[\[[^\]]+\]\])")
 CONTROL_CHARS_RE = re.compile(r"[\x00-\x20\x7f]")
 CSS_EXTERNAL_OR_ACTIVE_RE = re.compile(
     r"url\s*\(|@import\b|@font-face\b|expression\s*\(|"
