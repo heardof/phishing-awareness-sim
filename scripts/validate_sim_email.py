@@ -38,7 +38,7 @@ MANUAL_EXTERNAL_WARNING_RE = re.compile(r"(?:外部邮件提醒|本邮件来自�
 MANUAL_ANTI_PHISHING_BANNER_RE = re.compile(r"(?:切勿|不要|请勿)提供.{0,12}(?:账号|账户|密码|验证码)", re.IGNORECASE)
 UNWANTED_BRAND_MASTHEAD_RE = re.compile(r"(?:青柚焕新|换新补贴服务平台)", re.IGNORECASE)
 UNWANTED_STANDALONE_STATUS_LABEL_RE = re.compile(
-    r"<(?:strong|b|span)\\b[^>]*>\\s*待确认(?:&nbsp;|\\s)*\\s*</(?:strong|b|span)>",
+    r"<(?:strong|b|span)\b[^>]*>\s*待确认(?:&nbsp;|\s)*\s*</(?:strong|b|span)>",
     re.IGNORECASE,
 )
 CSS_EXTERNAL_OR_ACTIVE_RE = re.compile(
@@ -231,6 +231,10 @@ def validate_html(
         errors.append("Do not hardcode an external-sender warning banner in the email body; retain gateway/client-injected warnings separately.")
     if MANUAL_ANTI_PHISHING_BANNER_RE.search(html_text):
         errors.append("Do not append generic anti-phishing training advice to the simulation email body; place education content in the post-exercise debrief.")
+    if UNWANTED_BRAND_MASTHEAD_RE.search(html_text):
+        errors.append("Do not generate a decorative brand/platform masthead; omit the entire brand-and-service header block.")
+    if UNWANTED_STANDALONE_STATUS_LABEL_RE.search(html_text):
+        errors.append("Do not add a standalone decorative status label such as '待确认'; omit the complete status strip.")
 
     for match in RAW_URL_RE.finditer(html_text):
         errors.append(
