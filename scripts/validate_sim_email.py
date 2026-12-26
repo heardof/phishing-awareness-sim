@@ -119,6 +119,13 @@ class EmailSafetyParser(HTMLParser):
         if tag_l in FORBIDDEN_TAGS:
             self.errors.append(f"Forbidden tag <{tag_l}> detected.")
 
+        if tag_l == "img":
+            message = "Image tags are disabled by default; use inline table-based elements instead."
+            if self.pure_html:
+                self.errors.append(message)
+            else:
+                self.warnings.append(message)
+
         if tag_l == "svg":
             self._svg_depth += 1
         elif self._svg_depth > 0 and tag_l not in SAFE_SVG_TAGS:
@@ -269,11 +276,11 @@ def validate_html(
     if not parser.anchors:
         errors.append("No <a> tag found; at least one internal simulation link is required.")
     if "<!doctype html" not in html_text.lower():
-        warnings.append("Missing <!DOCTYPE html> declaration.")
+        errors.append("Missing <!DOCTYPE html> declaration.")
     if not parser.has_utf8_meta:
-        warnings.append("Missing <meta charset=\"UTF-8\"> declaration.")
+        errors.append("Missing <meta charset=\"UTF-8\"> declaration.")
     if not parser.has_table:
-        warnings.append("No <table> layout detected; table layout is recommended for email clients.")
+        errors.append("No <table> layout detected; table layout is required for email clients.")
 
     return errors, warnings, parser.anchors
 
