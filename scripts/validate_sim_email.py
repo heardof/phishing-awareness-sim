@@ -114,20 +114,21 @@ class EmailSafetyParser(HTMLParser):
         self._style_total_chars = 0
         self._current_anchor: dict[str, str] | None = None
 
-    def _inspect_css(self, css: str, location: str) -> None:
+    def _inspect_css(self, css: str, location: str, check_properties: bool = True) -> None:
         if CSS_EXTERNAL_OR_ACTIVE_RE.search(css):
             self.errors.append(
                 f"External resource or active CSS detected in {location}; "
                 "only self-contained inline CSS is permitted."
             )
-        for declaration in css.split(";"):
-            if ":" not in declaration:
-                continue
-            property_name = declaration.split(":", 1)[0].strip().lower()
-            if property_name and property_name not in CSS_ALLOWED_PROPERTIES:
-                self.errors.append(
-                    f"CSS property {property_name!r} is not in the email-safe CSS allowlist ({location})."
-                )
+        if check_properties:
+            for declaration in css.split(";"):
+                if ":" not in declaration:
+                    continue
+                property_name = declaration.split(":", 1)[0].strip().lower()
+                if property_name and property_name not in CSS_ALLOWED_PROPERTIES:
+                    self.errors.append(
+                        f"CSS property {property_name!r} is not in the email-safe CSS allowlist ({location})."
+                    )
         if re.search(r"(?:linear|radial|conic)-gradient\s*\(", css, re.IGNORECASE):
             self.errors.append(f"CSS gradients are not a reliable email-client fallback ({location}).")
         if CSS_NON_LEFT_ALIGNMENT_RE.search(css):
@@ -159,7 +160,7 @@ class EmailSafetyParser(HTMLParser):
                 "keep the Gmail style block within its documented limit."
             )
         cleaned = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
-        self._inspect_css(cleaned, "<style> block")
+        self._inspect_css(cleaned, "<style> block", check_properties=False)
 
         def parse_rules(source: str, location: str) -> None:
             index = 0
