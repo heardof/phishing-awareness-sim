@@ -129,7 +129,7 @@ def render_table_icon(
     return (
         '<table role="presentation" cellpadding="0" cellspacing="0" border="0" '
         'style="border-collapse:collapse;">\n'
-        f'  <tr>\n    <td align="center" valign="middle" bgcolor="{wrap_bg}" '
+        f'  <tr>\n    <td align="left" valign="middle" bgcolor="{wrap_bg}" '
         f'style="background-color:{wrap_bg};padding:{wrap_padding}px;border-radius:{wrap_radius}px;">\n'
         f"      {inner_table.replace(chr(10), chr(10) + '      ')}\n"
         "    </td>\n  </tr>\n</table>"

@@ -1,0 +1,32 @@
+# phishing-awareness-sim
+
+面向企业内部、经正式授权的全员安全意识演练邮件生成 Skill。
+
+## 强制规则
+
+- 默认面向全体员工。
+- 每封邮件必须独立调研样式、生成独立 Style Specification 并重新编写 HTML；不复用通用模板。
+- 可研究真实邮件的通用排版规律，但不得复制真实第三方 Logo、商标、签名、身份或仿冒域名。
+- 外部来信使用虚构通用身份，并保留邮件客户端/网关的外部发件提醒。
+- 所有邮件仅由 HTML 和内联 CSS 构成；不加载外部资源。
+- 禁止图片、SVG、Base64、Data URI、外部 CSS、外部字体、脚本、表单、iframe 和远程跟踪资源。
+- HTML 全程左对齐。
+- 链接只允许用户指定的固定形式：`<a href="link">链接文字</a>`，必须原样保留 `href="link"`。
+- 不收集真实账号、密码、验证码或其他敏感信息。
+
+## 校验
+
+需要 Python 3.10 或更高版本，仅使用标准库。
+
+```bash
+python scripts/validate_sim_email.py generated_email.html
+python -m unittest discover -s tests -v
+```
+
+## 可选表格图案工具
+
+只有当前邮件的独立设计确实需要时才使用；图案由 HTML 表格单元格绘制，不使用图片或 SVG。
+
+```bash
+python scripts/render_table_icon.py --preset shield
+```
