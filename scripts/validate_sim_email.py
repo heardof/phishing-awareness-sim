@@ -35,8 +35,16 @@ CSS_EXTERNAL_OR_ACTIVE_RE = re.compile(
     re.IGNORECASE,
 )
 CSS_NON_LEFT_ALIGNMENT_RE = re.compile(
-    r"text-align\s*:\s*(?:center|right)\b|"
+    r"text-align\s*:\s*(?:center|right|end)\b|"
     r"margin(?:-left|-right)?\s*:\s*(?:0\s+)?auto\b",
+    re.IGNORECASE,
+)
+CSS_UNSAFE_LAYOUT_RE = re.compile(
+    r"display\s*:\s*(?:flex|grid)\b|"
+    r"position\s*:\s*(?:absolute|fixed)\b|"
+    r"float\s*:\s*(?:left|right)\b|"
+    r"justify-content\s*:\s*center\b|"
+    r"align-items\s*:\s*center\b",
     re.IGNORECASE,
 )
 
@@ -101,6 +109,10 @@ class EmailSafetyParser(HTMLParser):
         if CSS_NON_LEFT_ALIGNMENT_RE.search(css):
             self.errors.append(
                 f"Non-left alignment or centered container detected in {location}."
+            )
+        if CSS_UNSAFE_LAYOUT_RE.search(css):
+            self.errors.append(
+                f"Non-email-safe centered/floating layout detected in {location}."
             )
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
