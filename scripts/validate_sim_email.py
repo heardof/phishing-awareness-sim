@@ -148,6 +148,7 @@ class EmailSafetyParser(HTMLParser):
                 f"Embedded CSS exceeds {CSS_STYLE_BLOCK_MAX_CHARS} characters; "
                 "keep the Gmail style block within its documented limit."
             )
+        cleaned = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
         self._inspect_css(cleaned, "<style> block")
 
         def parse_rules(source: str, location: str) -> None:
