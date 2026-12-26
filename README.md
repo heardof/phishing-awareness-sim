@@ -92,3 +92,10 @@ python scripts/run_expert_panel.py brief.md
 ```
 
 API Key 不得提交到仓库。ChatGPT 订阅与 API 计费独立；多 Agent 并行会产生多次模型 API 调用。运行器只生成和评审，不发送邮件。
+
+
+## 邮件选题和正文篇幅
+
+邮件主题必须与目标员工的企业工作、企业系统、内部流程或员工服务直接相关；个人消费促销、泛社会新闻、无关行业报告等不适用。全员主题与岗位专属主题必须区分。运行器会在并行专家审查前验证结构化 employee_relevance 声明。
+
+正文默认保持精简：中文 80–180 汉字，英文 50–120 词；超过 300 个汉字或 180 个英文词必须缩短或拆分。不要为了填满页面加入背景、重复内容或装饰模块。详见 [员工关联性规则](references/employee-relevance-policy.md) 和 [精简邮件规范](references/concise-email-policy.md)。
