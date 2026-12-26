@@ -14,6 +14,7 @@
 - 可研究真实邮件的通用排版规律，但不得复制真实第三方 Logo、商标、签名、身份或仿冒域名。
 - 邮件仅由一个 HTML 文件构成，不需要独立 CSS 文件。
 - 允许元素内联 CSS，以及放在 head 内、受控安全子集中的 `<style>`；关键样式始终内联，移动端媒体查询仅作渐进增强。
+- 通过 `scripts/render_table_icon.py` 使用 HTML 表格像素绘制邮件图标，不加载图标资源。
 - 禁止图片、SVG、Base64、Data URI、外部 CSS/字体、CSS `url()`、`@import`、`@font-face`、脚本、表单、iframe 和远程跟踪资源。
 - HTML 全程左对齐。
 - 链接只允许用户指定的固定形式：`<a href="link">链接文字</a>`，必须原样保留 `href="link"`。
