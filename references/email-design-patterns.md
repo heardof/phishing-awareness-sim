@@ -59,6 +59,34 @@
 
 正文不设置邮件大标题，也不重复 Subject；但有意义的内容分区小标题和表格允许使用。
 
+### 表格信息区示例
+
+对于政策调整、系统维护、归档策略或服务变更等包含多项内容的通知，可以使用类似下面的简洁信息表。这里的表格用于组织真实事项，不是装饰卡片：
+
+```html
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"
+       style="border-collapse:collapse;width:100%;margin:12px 0;">
+  <tr>
+    <td align="left" style="width:30%;padding:9px 10px;border:1px solid #d9e1e8;background:#f2f5f8;font-weight:bold;">
+      调整项目
+    </td>
+    <td align="left" style="padding:9px 10px;border:1px solid #d9e1e8;background:#f2f5f8;font-weight:bold;">
+      调整内容
+    </td>
+  </tr>
+  <tr>
+    <td align="left" style="padding:9px 10px;border:1px solid #d9e1e8;">自动归档</td>
+    <td align="left" style="padding:9px 10px;border:1px solid #d9e1e8;">邮件保留满指定期限后转入历史归档</td>
+  </tr>
+  <tr>
+    <td align="left" style="padding:9px 10px;border:1px solid #d9e1e8;">附件查看</td>
+    <td align="left" style="padding:9px 10px;border:1px solid #d9e1e8;">归档邮件中的大附件采用在线预览</td>
+  </tr>
+</table>
+```
+
+表格中的内容必须来自本次邮件场景或用户提供的信息，不得编造具体期限、配额、金额或政策。表格可以随场景改为一列、两列或三列；不要所有邮件都使用完全相同的表格结构。
+
 ## 4. 外部邮件提醒的规则
 
 Skill 不得在邮件 HTML 正文中自行添加“外部邮件提醒”“本邮件来自企业外部”等警告横幅，也不得自动追加账号密码安全提示。
