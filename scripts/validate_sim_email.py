@@ -34,6 +34,8 @@ UNRESOLVED_TEMPLATE_RE = re.compile(
     r"(\{\{[^{}]+\}\}|\x24\{[^{}]+\}|\[\[[^\]]+\]\])"
 )
 ZERO_WIDTH_CHARS = tuple(chr(code) for code in (0x200B, 0x200C, 0x200D, 0xFEFF, 0x2060))
+MANUAL_EXTERNAL_WARNING_RE = re.compile(r"(?:外部邮件提醒|本邮件来自企业外部|此邮件来自企业外部)", re.IGNORECASE)
+MANUAL_ANTI_PHISHING_BANNER_RE = re.compile(r"(?:切勿|不要|请勿)提供.{0,12}(?:账号|账户|密码|验证码)", re.IGNORECASE)
 CSS_EXTERNAL_OR_ACTIVE_RE = re.compile(
     r"url\s*\(|@import\b|@font-face\b|expression\s*\(|"
     r"behavior\s*:|-moz-binding|image-set\s*\(",
@@ -219,6 +221,11 @@ def validate_html(
 
     if UNRESOLVED_TEMPLATE_RE.search(html_text):
         errors.append("Unresolved template variable or placeholder detected in HTML.")
+
+    if MANUAL_EXTERNAL_WARNING_RE.search(html_text):
+        errors.append("Do not hardcode an external-sender warning banner in the email body; retain gateway/client-injected warnings separately.")
+    if MANUAL_ANTI_PHISHING_BANNER_RE.search(html_text):
+        errors.append("Do not append generic anti-phishing training advice to the simulation email body; place education content in the post-exercise debrief.")
 
     for match in RAW_URL_RE.finditer(html_text):
         errors.append(

@@ -238,6 +238,18 @@ class ValidateSimulationEmailTests(unittest.TestCase):
             "Meta refresh redirects",
         )
 
+    def test_rejects_manually_added_external_warning_banner(self) -> None:
+        self.assert_rejected(
+            document('<p>外部邮件提醒：本邮件来自企业外部</p>' + anchor()),
+            "Do not hardcode an external-sender warning banner",
+        )
+
+    def test_rejects_generic_anti_phishing_footer_in_body(self) -> None:
+        self.assert_rejected(
+            document('<p>温馨提醒：切勿提供账号、密码或验证码</p>' + anchor()),
+            "Do not append generic anti-phishing training advice",
+        )
+
     def test_rejects_unresolved_template_marker(self) -> None:
         self.assert_rejected(
             document('<p>{{TRACKING_URL}}</p>' + anchor()),
