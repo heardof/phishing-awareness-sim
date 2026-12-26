@@ -391,7 +391,7 @@ def validate_html(
         ]
     else:
         output_errors = []
-    if re.search(r"^\\s*```", html_text, re.MULTILINE):
+    if re.search(r"^\s*```", html_text, re.MULTILINE):
         output_errors.append("Markdown code fences are presentation syntax and must not be stored in the HTML file.")
     doctype_index = html_text.lower().find("<!doctype html")
     if doctype_index > 0 and html_text[:doctype_index].strip():
