@@ -12,8 +12,9 @@
 - 禁止生成“品牌/活动名称 + 平台/服务副标题 + ‘待确认’状态标签”式顶部组合标头；用户指出的整块示例必须整体省略，不得换名或换布局复现。
 - 不自动在 HTML 正文中添加“外部邮件提醒”横幅或“切勿提供账号密码”提示；但必须原样保留邮件客户端/网关自动注入的安全提示，不得隐藏或规避。
 - 可研究真实邮件的通用排版规律，但不得复制真实第三方 Logo、商标、签名、身份或仿冒域名。
-- 所有邮件仅由 HTML 和内联 CSS 构成；不加载外部资源。
-- 禁止图片、SVG、Base64、Data URI、外部 CSS、外部字体、脚本、表单、iframe 和远程跟踪资源。
+- 邮件仅由一个 HTML 文件构成，不需要独立 CSS 文件。
+- 允许元素内联 CSS，以及放在 head 内、受控安全子集中的 `<style>`；关键样式始终内联，移动端媒体查询仅作渐进增强。
+- 禁止图片、SVG、Base64、Data URI、外部 CSS/字体、CSS `url()`、`@import`、`@font-face`、脚本、表单、iframe 和远程跟踪资源。
 - HTML 全程左对齐。
 - 链接只允许用户指定的固定形式：`<a href="link">链接文字</a>`，必须原样保留 `href="link"`。
 - 不收集真实账号、密码、验证码或其他敏感信息。
@@ -23,6 +24,8 @@
 - [真实企业邮件内容与结构设计手册](references/realistic-business-email-playbook.md)：业务背景、影响范围、变更表格、时间安排、邮件类别和真实度验收清单。
 - [独立邮件样式规范](references/email-design-patterns.md)：每封邮件独立调研、风格分析和 HTML 排版要求。
 - [布局多样性手册](references/layout-diversity-playbook.md)：11 类布局家族、组件库、Design Fingerprint 和批量差异规则。
+- [HTML 视觉组件库](references/html-component-library.md)：分区标题、表格、说明区、时间表、步骤、原生 HTML 图标。
+- [邮件客户端兼容指南](references/email-client-compatibility.md)：内嵌 CSS、Gmail、Outlook、移动端、深色模式和可访问性。
 - 批量 HTML 相似度检查：`python scripts/check_email_diversity.py emails/*.html`，拦截换文案不换模板的情况。
 
 ## 校验
@@ -30,6 +33,7 @@
 ```bash
 python scripts/validate_sim_email.py generated_email.html --subject "本封邮件的 Subject"
 python -m unittest discover -s tests -v
+python scripts/check_email_diversity.py emails/*.html
 ```
 
 ## 可选表格图案工具
