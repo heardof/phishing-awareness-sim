@@ -22,12 +22,12 @@ SAFE_SVG_TAGS = {
     "polygon", "title", "desc",
 }
 ZERO_WIDTH_CHARS = ("\u200b", "\u200c", "\u200d", "\ufeff", "\u2060")
-SAFE_LINK_PLACEHOLDERS = {"{{SIMULATION_URL}}"}
 RESOURCE_ATTRIBUTES = {
     "src", "srcset", "poster", "background", "data", "action",
     "formaction", "manifest", "xlink:href",
 }
 RAW_HTTP_URL_RE = re.compile(r"""https?://[^\s"'<>]+""", re.IGNORECASE)
+UNRESOLVED_TEMPLATE_RE = re.compile(r"\\{\\{\\s*[^{}]+\\s*\\}\\}|\\$\\{[^{}]+\\}|\\[\\[[^\\]]+\\]\\]")
 CONTROL_CHARS_RE = re.compile(r"[\x00-\x20\x7f]")
 CSS_EXTERNAL_OR_ACTIVE_RE = re.compile(
     r"url\s*\(|@import\b|@font-face\b|expression\s*\(|"
@@ -42,51 +42,39 @@ CSS_NON_LEFT_ALIGNMENT_RE = re.compile(
 
 
 def _is_internal_host(host: str, allowed_hosts: set[str]) -> bool:
-    host = host.rstrip(".").lower()
-    if host in allowed_hosts:
-        return True
-    if host in {"localhost", "127.0.0.1", "::1"}:
-        return True
-    return host.endswith((".internal", ".localhost", ".test"))
+    """Only accept hostnames explicitly configured as company-owned destinations."""
+    return host.rstrip(".").lower() in allowed_hosts
 
 
 def is_safe_href(href: str, allowed_hosts: set[str] | None = None) -> tuple[bool, str]:
-    """Accept only the simulation placeholder or explicitly internal HTTPS hosts."""
-    allowed_hosts = allowed_hosts or set()
+    """Accept only absolute HTTPS URLs on an explicitly allowlisted company host."""
+    allowed_hosts = {host.rstrip(".").lower() for host in (allowed_hosts or set())}
     value = (href or "").strip()
     if not value:
         return False, "Empty href attribute"
     if CONTROL_CHARS_RE.search(value):
         return False, "Control characters or whitespace are not allowed in href"
-    if value in SAFE_LINK_PLACEHOLDERS:
-        return True, "Approved internal simulation placeholder"
-    if "{{" in value or "}}" in value:
-        # Template variables may appear only in the path/query of a known internal URL.
-        pass
+    if "{{" in value or "}}" in value or "${" in value or "[[" in value or "]]" in value:
+        return False, "Template variables and link placeholders are not allowed"
 
     try:
         parsed = urlsplit(value)
-        host = (parsed.hostname or "").lower()
+        host = (parsed.hostname or "").rstrip(".").lower()
+        port = parsed.port
     except ValueError:
-        return False, "Malformed URL"
+        return False, "Malformed URL or invalid port"
 
-    if parsed.scheme.lower() not in {"https", "http"}:
+    if parsed.scheme.lower() != "https":
         return False, "Only HTTPS internal simulation URLs are allowed"
     if not host:
         return False, "URL must include an internal hostname"
     if parsed.username is not None or parsed.password is not None:
         return False, "User information in URLs is not allowed"
     if not _is_internal_host(host, allowed_hosts):
-        return False, f"Host is not an approved internal host: {host}"
-    if parsed.scheme.lower() == "http" and host not in {"localhost", "127.0.0.1", "::1"}:
-        return False, "HTTPS is required for non-local internal hosts"
-    try:
-        port = parsed.port
-    except ValueError:
-        return False, "Invalid URL port"
+        return False, f"Host is not an explicitly approved company host: {host}"
     if port is not None and not (1 <= port <= 65535):
         return False, "Invalid URL port"
-    return True, "Approved internal simulation URL"
+    return True, "Approved company-owned internal URL"
 
 
 class EmailSafetyParser(HTMLParser):
@@ -273,6 +261,9 @@ def validate_html(
             errors.append(
                 f"Zero-width obfuscation character U+{ord(char):04X} detected."
             )
+
+    if UNRESOLVED_TEMPLATE_RE.search(html_text):
+        errors.append("Unresolved template variable or placeholder detected in HTML.")
 
     for match in RAW_HTTP_URL_RE.finditer(html_text):
         candidate = match.group(0).rstrip(".,;:)]}")
