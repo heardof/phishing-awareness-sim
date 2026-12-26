@@ -27,29 +27,29 @@ RESOURCE_ATTRIBUTES = {
     "formaction", "manifest", "xlink:href",
 }
 RAW_URL_RE = re.compile(
-    r"(?:https?:)?//[^\s\"'<>]+|\\bwww\\.[^\\s\"'<>]+",
+    r"(?:https?:)?//[^\s\"'<>]+|\bwww\.[^\s\"'<>]+",
     re.IGNORECASE,
 )
 UNRESOLVED_TEMPLATE_RE = re.compile(
-    r"(\\{\\{[^{}]+\\}\\}|\\x24\\{[^{}]+\\}|\\[\\[[^\\]]+\\]\\])"
+    r"(\{\{[^{}]+\}\}|\x24\{[^{}]+\}|\[\[[^\]]+\]\])"
 )
-ZERO_WIDTH_CHARS = ("\\u200b", "\\u200c", "\\u200d", "\\ufeff", "\\u2060")
+ZERO_WIDTH_CHARS = tuple(chr(code) for code in (0x200B, 0x200C, 0x200D, 0xFEFF, 0x2060))
 CSS_EXTERNAL_OR_ACTIVE_RE = re.compile(
-    r"url\\s*\\(|@import\\b|@font-face\\b|expression\\s*\\(|"
-    r"behavior\\s*:|-moz-binding|image-set\\s*\\(",
+    r"url\s*\(|@import\b|@font-face\b|expression\s*\(|"
+    r"behavior\s*:|-moz-binding|image-set\s*\(",
     re.IGNORECASE,
 )
 CSS_NON_LEFT_ALIGNMENT_RE = re.compile(
-    r"text-align\\s*:\\s*(?:center|right|end)\\b|"
-    r"margin(?:-left|-right)?\\s*:\\s*(?:0\\s+)?auto\\b",
+    r"text-align\s*:\s*(?:center|right|end)\b|"
+    r"margin(?:-left|-right)?\s*:\s*(?:0\s+)?auto\b",
     re.IGNORECASE,
 )
 CSS_UNSAFE_LAYOUT_RE = re.compile(
-    r"display\\s*:\\s*(?:flex|grid)\\b|"
-    r"position\\s*:\\s*(?:absolute|fixed)\\b|"
-    r"float\\s*:\\s*(?:left|right)\\b|"
-    r"justify-content\\s*:\\s*center\\b|"
-    r"align-items\\s*:\\s*center\\b",
+    r"display\s*:\s*(?:flex|grid)\b|"
+    r"position\s*:\s*(?:absolute|fixed)\b|"
+    r"float\s*:\s*(?:left|right)\b|"
+    r"justify-content\s*:\s*center\b|"
+    r"align-items\s*:\s*center\b",
     re.IGNORECASE,
 )
 
@@ -113,7 +113,7 @@ class EmailSafetyParser(HTMLParser):
                 self.errors.append("Meta refresh redirects are not allowed.")
 
         if tag_l != "a" and "href" in attr_names:
-            self.errors.append(f"href attributes are only allowed on <a>, not <{tag_l}>.")
+            self.errors.append(f"href attributes are only allowed on <a>, not on <{tag_l}>.")
 
         if "align" in attr_map and attr_map["align"].strip().lower() in {"center", "right"}:
             self.errors.append(
@@ -150,7 +150,7 @@ class EmailSafetyParser(HTMLParser):
             else:
                 href = href_items[0]
 
-            exact_syntax = re.search(r'(?:^|\\s)href="link"(?=\\s|>)', raw_tag)
+            exact_syntax = re.search(r'(?:^|\s)href="link"(?=\s|>)', raw_tag)
             if not exact_syntax:
                 self.errors.append(
                     'Every anchor must contain the exact, double-quoted attribute href="link".'
