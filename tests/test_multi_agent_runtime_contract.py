@@ -6,15 +6,33 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from expert_panel_core import ROLE_SPECS, evaluate_reviews  # noqa: E402
+from expert_panel_core import ROLE_SPECS, evaluate_reviews, validate_employee_relevance, assess_email_concision  # noqa: E402
 
-def full_reviews(*, security_clear=True, hard_stop=False, scenario_score=20, include_critical=False):
+def valid_employee_relevance(**overrides):
+    data = {
+        "is_employee_related": True,
+        "category": "internal_it",
+        "audience_scope": "all_employees",
+        "target_employee_group": "全体在职员工",
+        "enterprise_workflow": "企业邮箱服务状态维护与员工日常办公访问",
+        "enterprise_touchpoint": "公司统一邮箱与内部 IT 服务台",
+        "direct_employee_impact": "可能影响员工日常收发工作邮件及协作安排",
+        "recipient_reason": "目标员工均使用企业邮箱开展日常工作",
+        "scope_rationale": "该服务由公司统一提供且覆盖所有在职员工",
+        "all_employee_rationale": "企业邮箱为全体员工共同使用的基础办公服务",
+        "context_basis": "synthetic_common_enterprise_workflow",
+        "contains_real_employee_personal_data": False,
+    }
+    data.update(overrides)
+    return data
+
+def full_reviews(*, security_clear=True, hard_stop=False, scenario_score=20, audience_score=20, include_critical=False):
     scores = {
         "chief_designer": {"scenario_completeness": scenario_score},
         "behavior_analyst": {"copy_quality": 15},
         "business_process": {"business_completeness": 15},
         "visual_design": {"visual_design": 15},
-        "audience_awareness": {"audience_relevance": 20, "education_value": 15},
+        "audience_awareness": {"audience_relevance": audience_score, "education_value": 15},
         "security_governance": {},
     }
     return [{
@@ -37,30 +55,30 @@ class MultiAgentRuntimeContractTests(unittest.TestCase):
         self.assertEqual(len({r.role_id for r in ROLE_SPECS}), 6)
 
     def test_complete_panel_with_safety_clearance_passes(self):
-        result = evaluate_reviews(full_reviews())
+        result = evaluate_reviews(full_reviews(), employee_relevance=valid_employee_relevance())
         self.assertEqual(result["status"], "REVIEW_READY_FOR_PREPARATION")
         self.assertEqual(result["total_score"], 100)
         self.assertEqual(result["missing_roles"], [])
 
     def test_security_veto_overrides_perfect_quality_score(self):
-        result = evaluate_reviews(full_reviews(security_clear=False, hard_stop=True))
+        result = evaluate_reviews(full_reviews(security_clear=False, hard_stop=True), employee_relevance=valid_employee_relevance())
         self.assertEqual(result["total_score"], 100)
         self.assertEqual(result["status"], "BLOCKED")
         self.assertTrue(result["hard_stop_reasons"])
 
     def test_critical_finding_blocks_even_when_security_agent_clears(self):
-        self.assertEqual(evaluate_reviews(full_reviews(include_critical=True))["status"], "BLOCKED")
+        self.assertEqual(evaluate_reviews(full_reviews(include_critical=True), employee_relevance=valid_employee_relevance())["status"], "BLOCKED")
 
     def test_missing_agent_result_fails_closed(self):
-        result = evaluate_reviews(full_reviews()[:-1])
+        result = evaluate_reviews(full_reviews()[:-1], employee_relevance=valid_employee_relevance())
         self.assertEqual(result["status"], "BLOCKED")
         self.assertIn("security_governance", result["missing_roles"])
 
     def test_below_threshold_score_requires_revision(self):
-        result = evaluate_reviews(full_reviews(scenario_score=15))
+        result = evaluate_reviews(full_reviews(scenario_score=15), employee_relevance=valid_employee_relevance())
         self.assertEqual(result["total_score"], 95)
         self.assertEqual(result["status"], "REVIEW_READY_FOR_PREPARATION")
-        result = evaluate_reviews(full_reviews(scenario_score=11))
+        result = evaluate_reviews(full_reviews(scenario_score=11), employee_relevance=valid_employee_relevance())
         self.assertEqual(result["status"], "REVISION_REQUIRED")
         self.assertIn("scenario_completeness", result["weak_dimensions"])
 
@@ -78,6 +96,68 @@ class MultiAgentRuntimeContractTests(unittest.TestCase):
         self.assertIn("asyncio.gather(", source)
         self.assertIn("dispatching six independent reviewers concurrently", source)
         self.assertIn("set_tracing_disabled(True)", source)
+
+
+
+
+    def test_missing_employee_relevance_assessment_blocks(self):
+        result = evaluate_reviews(full_reviews(), employee_relevance=None)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertFalse(result["employee_relevance_gate"]["passed"])
+
+    def test_unrelated_consumer_topic_is_rejected(self):
+        result = validate_employee_relevance(
+            valid_employee_relevance(category="consumer_promotion")
+        )
+        self.assertFalse(result["passed"])
+
+    def test_false_employee_related_claim_is_rejected(self):
+        result = validate_employee_relevance(
+            valid_employee_relevance(is_employee_related=False)
+        )
+        self.assertFalse(result["passed"])
+
+    def test_all_employee_scope_requires_shared_workflow_rationale(self):
+        result = validate_employee_relevance(
+            valid_employee_relevance(all_employee_rationale="")
+        )
+        self.assertFalse(result["passed"])
+
+    def test_role_specific_enterprise_topic_can_pass(self):
+        result = validate_employee_relevance(valid_employee_relevance(
+            category="finance_expenses",
+            audience_scope="role_specific",
+            target_employee_group="负责员工报销审核的财务团队",
+            enterprise_workflow="员工差旅报销审核与费用单据流转",
+            enterprise_touchpoint="企业报销系统",
+            direct_employee_impact="财务人员需核对报销单据的业务字段",
+            recipient_reason="收件人承担企业差旅报销审核职责",
+            scope_rationale="仅财务报销审核岗位执行该流程",
+            all_employee_rationale="",
+        ))
+        self.assertTrue(result["passed"])
+
+    def test_audience_relevance_floor_is_16(self):
+        result = evaluate_reviews(
+            full_reviews(), employee_relevance=valid_employee_relevance()
+        )
+        self.assertEqual(result["dimension_thresholds"]["audience_relevance"], 16)
+
+    def test_email_concision_extracts_visible_text_and_flags_long_copy(self):
+        short = '<html><head><title>Hidden subject</title></head><body><p>员工邮箱服务维护通知，请按需安排工作。</p></body></html>'
+        long = '<html><body><p>' + ('员工请及时查看企业系统维护相关安排并确认后续工作流程。' * 40) + '</p></body></html>'
+        self.assertEqual(assess_email_concision(short)["status"], "COMPACT")
+        self.assertEqual(assess_email_concision(long)["status"], "TOO_LONG")
+
+
+    def test_audience_relevance_below_16_requires_revision(self):
+        result = evaluate_reviews(
+            full_reviews(audience_score=15),
+            employee_relevance=valid_employee_relevance(),
+        )
+        self.assertEqual(result["status"], "REVISION_REQUIRED")
+        self.assertIn("audience_relevance", result["weak_dimensions"])
+
 
 if __name__ == "__main__":
     unittest.main()
