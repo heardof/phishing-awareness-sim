@@ -1,4 +1,4 @@
-"""Regression tests for the company-internal email HTML validator."""
+"""Regression tests for strict pure-HTML awareness email validation."""
 
 from pathlib import Path
 import sys
@@ -10,165 +10,264 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from validate_sim_email import validate_html  # noqa: E402
 
 
-ALLOWED_HOST = "mail-sim.corp.example"
-INTERNAL_URL = f"https://{ALLOWED_HOST}/awareness/notice/123"
-
-
-def document(body: str) -> str:
+def document(body: str, extra_head: str = "") -> str:
     return (
-        '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>'
-        '<table role="presentation" cellpadding="0" cellspacing="0" border="0">'
+        '<!DOCTYPE html><html><head><meta charset="UTF-8">'
+        + extra_head
+        + '</head><body><table role="presentation" cellpadding="0" cellspacing="0" border="0">'
         '<tr><td align="left" style="text-align:left;">'
         + body
         + "</td></tr></table></body></html>"
     )
 
 
-def valid_anchor() -> str:
-    return f'<a href="{INTERNAL_URL}">查看内部通知</a>'
+def anchor(attrs: str = '', text: str = "查看通知") -> str:
+    return f'<a href="link"{attrs}>{text}</a>'
 
 
 class ValidateSimulationEmailTests(unittest.TestCase):
-    def test_accepts_explicitly_allowlisted_company_url(self) -> None:
-        errors, _, anchors = validate_html(
-            document(valid_anchor()), allowed_hosts={ALLOWED_HOST}
-        )
-        self.assertEqual(errors, [])
-        self.assertEqual(len(anchors), 1)
+    def assert_rejected(self, html: str, expected: str) -> None:
+        errors, _, _ = validate_html(html)
+        self.assertTrue(any(expected in error for error in errors), errors)
 
-    def test_rejects_internal_looking_host_without_allowlist(self) -> None:
+    def test_accepts_exact_fixed_href_link(self) -> None:
+        errors, _, anchors = validate_html(document(anchor()))
+        self.assertEqual(errors, [])
+        self.assertEqual(anchors, [{"href": "link", "text": "查看通知"}])
+
+    def test_accepts_inline_css_and_table_drawn_logo(self) -> None:
         html = document(
-            '<a href="https://training.company.internal/awareness">查看</a>'
+            '<table role="presentation"><tr><td style="background:#244A80;color:#fff;'
+            'font-weight:bold;padding:8px;">AC</td><td>Service Desk</td></tr></table>'
+            + anchor()
         )
         errors, _, _ = validate_html(html)
-        self.assertTrue(any("not an explicitly approved company host" in item for item in errors))
-
-    def test_rejects_public_anchor_url(self) -> None:
-        html = document('<a href="https://example.com/login">查看</a>')
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("not an explicitly approved company host" in item for item in errors))
-
-    def test_rejects_unresolved_template_variable(self) -> None:
-        html = document('<a href="{{SIMULATION_URL}}">查看</a>')
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("Template variables and link placeholders" in item for item in errors))
-        self.assertTrue(any("Unresolved template variable" in item for item in errors))
-
-    def test_rejects_template_marker_outside_href(self) -> None:
-        html = document(
-            '<p>{{EMPLOYEE_NAME}}</p>' + valid_anchor()
-        )
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("Unresolved template variable" in item for item in errors))
-
-    def test_accepts_exact_fixed_href_link_value(self) -> None:
-        html = document('<a href="link">查看</a>')
-        errors, _, anchors = validate_html(html)
         self.assertEqual(errors, [])
-        self.assertEqual(anchors[0]["href"], "link")
+
+    def test_rejects_absolute_http_href(self) -> None:
+        self.assert_rejected(
+            document('<a href="https://example.com/x">查看</a>'),
+            "exact, double-quoted attribute href",
+        )
+
+    def test_rejects_absolute_https_href(self) -> None:
+        self.assert_rejected(
+            document('<a href="https://company.example/x">查看</a>'),
+            'only permitted href value is exactly "link"',
+        )
+
+    def test_rejects_relative_path_href(self) -> None:
+        self.assert_rejected(
+            document('<a href="/notice">查看</a>'),
+            'only permitted href value is exactly "link"',
+        )
+
+    def test_rejects_hash_href(self) -> None:
+        self.assert_rejected(document('<a href="#">查看</a>'), "exact, double-quoted")
+
+    def test_rejects_single_quoted_href(self) -> None:
+        self.assert_rejected(document("<a href='link'>查看</a>"), "exact, double-quoted")
 
     def test_rejects_unquoted_href(self) -> None:
-        html = document("<a href=https://mail-sim.corp.example/path>查看</a>")
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("must be quoted" in item for item in errors))
+        self.assert_rejected(document("<a href=link>查看</a>"), "exact, double-quoted")
 
-    def test_rejects_invalid_port(self) -> None:
-        html = document(
-            '<a href="https://mail-sim.corp.example:wrong/path">查看</a>'
+    def test_rejects_whitespace_around_fixed_href_value(self) -> None:
+        self.assert_rejected(
+            document('<a href=" link">查看</a>'),
+            'only permitted href value is exactly "link"',
         )
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("Malformed URL or invalid port" in item for item in errors))
 
-    def test_rejects_empty_href(self) -> None:
-        html = document('<a href="">查看</a>')
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("Empty href" in item for item in errors))
+    def test_rejects_href_attribute_with_spacing_variation(self) -> None:
+        self.assert_rejected(
+            document('<a href = "link">查看</a>'),
+            "exact, double-quoted",
+        )
 
-    def test_rejects_hash_only_href(self) -> None:
-        html = document('<a href="#">查看</a>')
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("Only HTTPS internal simulation URLs" in item for item in errors))
+    def test_rejects_duplicate_href(self) -> None:
+        self.assert_rejected(
+            document('<a href="link" href="link">查看</a>'),
+            "exactly one href attribute",
+        )
 
     def test_rejects_empty_anchor_text(self) -> None:
-        html = document(f'<a href="{INTERNAL_URL}"></a>')
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("visible text" in item for item in errors))
+        self.assert_rejected(document(anchor(text="")), "visible text or an aria-label")
 
-    def test_rejects_centered_alignment(self) -> None:
-        html = document(
-            '<div style="text-align:center;">不应居中</div>' + valid_anchor()
+    def test_accepts_aria_label(self) -> None:
+        errors, _, anchors = validate_html(
+            document('<a href="link" aria-label="查看通知"></a>')
         )
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("Non-left alignment" in item for item in errors))
-
-    def test_rejects_flex_and_float_layout(self) -> None:
-        html = document(
-            '<div style="display:flex;float:right;">不应使用该布局</div>' + valid_anchor()
-        )
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("Non-email-safe centered/floating layout" in item for item in errors))
-
-    def test_rejects_centered_container(self) -> None:
-        html = document(
-            '<table role="presentation" style="margin:0 auto;">'
-            '<tr><td>' + valid_anchor() + '</td></tr></table>'
-        )
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("centered container" in item for item in errors))
-
-    def test_rejects_remote_css_resource(self) -> None:
-        html = document(
-            '<div style="background-image:url(https://cdn.example.org/a.png);">'
-            "文字</div>" + valid_anchor()
-        )
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("External or active CSS" in item for item in errors))
-
-    def test_rejects_remote_image(self) -> None:
-        html = document(
-            '<img src="https://cdn.example.org/logo.png" alt="logo">'
-            + valid_anchor()
-        )
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("Image tags are not allowed" in item for item in errors))
-        self.assertTrue(any("Resource/redirect attribute" in item for item in errors))
-
-    def test_rejects_forms_and_scripts(self) -> None:
-        html = document(
-            '<form><input type="password"></form><script>alert(1)</script>'
-            + valid_anchor()
-        )
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("Forbidden tag <form>" in item for item in errors))
-        self.assertTrue(any("Forbidden tag <script>" in item for item in errors))
-
-    def test_rejects_missing_link(self) -> None:
-        errors, _, _ = validate_html(
-            document("<p>普通内容</p>"), allowed_hosts={ALLOWED_HOST}
-        )
-        self.assertTrue(any("No <a> tag" in item for item in errors))
-
-    def test_rejects_public_url_in_visible_text(self) -> None:
-        html = document(
-            "通知地址：https://example.com/open " + valid_anchor()
-        )
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("Unapproved URL found in HTML content" in item for item in errors))
-
-    def test_requires_https(self) -> None:
-        html = document(
-            '<a href="http://mail-sim.corp.example/path">查看</a>'
-        )
-        errors, _, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
-        self.assertTrue(any("Only HTTPS internal simulation URLs" in item for item in errors))
+        self.assertEqual(errors, [])
+        self.assertEqual(anchors[0]["text"], "查看通知")
 
     def test_warns_about_target_blank_without_safe_rel(self) -> None:
-        html = document(
-            f'<a href="{INTERNAL_URL}" target="_blank">查看</a>'
+        errors, warnings, _ = validate_html(
+            document(anchor(' target="_blank"'))
         )
-        errors, warnings, _ = validate_html(html, allowed_hosts={ALLOWED_HOST})
         self.assertEqual(errors, [])
         self.assertTrue(any("noopener noreferrer" in item for item in warnings))
+
+    def test_rejects_script_and_event_handler(self) -> None:
+        self.assert_rejected(
+            document('<script>alert(1)</script><div onclick="run()">文字</div>' + anchor()),
+            "Forbidden tag <script>",
+        )
+        self.assert_rejected(
+            document('<div onmouseover="run()">文字</div>' + anchor()),
+            "Inline event handler",
+        )
+
+    def test_rejects_form_controls(self) -> None:
+        self.assert_rejected(
+            document('<form><input type="password"></form>' + anchor()),
+            "Forbidden tag <form>",
+        )
+
+    def test_rejects_iframe(self) -> None:
+        self.assert_rejected(document('<iframe src="x"></iframe>' + anchor()), "Forbidden tag <iframe>")
+
+    def test_rejects_img_even_with_local_name(self) -> None:
+        self.assert_rejected(document('<img alt="logo">' + anchor()), "Forbidden tag <img>")
+
+    def test_rejects_svg(self) -> None:
+        self.assert_rejected(
+            document('<svg><rect width="10" height="10"></rect></svg>' + anchor()),
+            "Forbidden tag <svg>",
+        )
+
+    def test_rejects_base64_data_uri(self) -> None:
+        self.assert_rejected(
+            document('<img src="data:image/png;base64,AAAA">' + anchor()),
+            "Forbidden tag <img>",
+        )
+
+    def test_rejects_external_stylesheet(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<link rel="stylesheet" href="https://cdn.example/a.css">'),
+            "Forbidden tag <link>",
+        )
+
+    def test_rejects_style_block(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<style>body{color:red}</style>'),
+            "Forbidden tag <style>",
+        )
+
+    def test_rejects_css_url(self) -> None:
+        self.assert_rejected(
+            document('<div style="background-image:url(https://cdn.example/logo.png)">x</div>' + anchor()),
+            "External resource or active CSS",
+        )
+
+    def test_rejects_css_import_and_font_face(self) -> None:
+        self.assert_rejected(
+            document('<div style="@import url(//fonts.example/x.css)">x</div>' + anchor()),
+            "External resource or active CSS",
+        )
+        self.assert_rejected(
+            document('<div style="@font-face{font-family:x}">x</div>' + anchor()),
+            "External resource or active CSS",
+        )
+
+    def test_rejects_external_font_resource(self) -> None:
+        self.assert_rejected(
+            document('<div style="font-family:url(https://fonts.example/a.woff2)">x</div>' + anchor()),
+            "External resource or active CSS",
+        )
+
+    def test_rejects_raw_http_url_in_text(self) -> None:
+        self.assert_rejected(
+            document("访问 https://example.com/help " + anchor()),
+            "External or network URL",
+        )
+
+    def test_rejects_protocol_relative_url(self) -> None:
+        self.assert_rejected(
+            document("资源地址 //cdn.example.com/a.png " + anchor()),
+            "External or network URL",
+        )
+
+    def test_rejects_www_url(self) -> None:
+        self.assert_rejected(
+            document("打开 www.example.com " + anchor()),
+            "External or network URL",
+        )
+
+    def test_rejects_resource_attributes(self) -> None:
+        self.assert_rejected(
+            document('<div src="logo.png">x</div>' + anchor()),
+            "Resource/redirect attribute 'src'",
+        )
+
+    def test_rejects_href_on_non_anchor(self) -> None:
+        self.assert_rejected(
+            document('<div href="link">x</div>' + anchor()),
+            "href attributes are only allowed on <a>",
+        )
+
+    def test_rejects_centered_alignment(self) -> None:
+        self.assert_rejected(
+            document('<div style="text-align:center">x</div>' + anchor()),
+            "Non-left alignment",
+        )
+
+    def test_rejects_centered_container(self) -> None:
+        self.assert_rejected(
+            document('<table role="presentation" style="margin:0 auto"><tr><td>' + anchor() + '</td></tr></table>'),
+            "centered container",
+        )
+
+    def test_rejects_flex_grid_and_float(self) -> None:
+        self.assert_rejected(
+            document('<div style="display:flex;float:right">x</div>' + anchor()),
+            "Non-email-safe centered/floating layout",
+        )
+        self.assert_rejected(
+            document('<div style="display:grid">x</div>' + anchor()),
+            "Non-email-safe centered/floating layout",
+        )
+
+    def test_rejects_rtl_direction(self) -> None:
+        self.assert_rejected(
+            document('<div dir="rtl">x</div>' + anchor()),
+            "Right-to-left direction",
+        )
+
+    def test_rejects_meta_refresh(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<meta http-equiv="refresh" content="0;url=link">'),
+            "Meta refresh redirects",
+        )
+
+    def test_rejects_unresolved_template_marker(self) -> None:
+        self.assert_rejected(
+            document('<p>{{TRACKING_URL}}</p>' + anchor()),
+            "Unresolved template variable",
+        )
+
+    def test_rejects_zero_width_character(self) -> None:
+        self.assert_rejected(
+            document("<p>te\u200bxt</p>" + anchor()),
+            "Zero-width obfuscation",
+        )
+
+    def test_requires_doctype(self) -> None:
+        errors, _, _ = validate_html(document(anchor()).replace("<!DOCTYPE html>", ""))
+        self.assertTrue(any("Missing <!DOCTYPE html>" in item for item in errors))
+
+    def test_requires_utf8_metadata(self) -> None:
+        errors, _, _ = validate_html(
+            document(anchor()).replace('<meta charset="UTF-8">', "")
+        )
+        self.assertTrue(any("Missing <meta charset" in item for item in errors))
+
+    def test_requires_table_layout(self) -> None:
+        html = '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>' + anchor() + '</body></html>'
+        errors, _, _ = validate_html(html)
+        self.assertTrue(any("No <table> layout" in item for item in errors))
+
+    def test_rejects_missing_anchor(self) -> None:
+        errors, _, _ = validate_html(document("<p>没有链接</p>"))
+        self.assertTrue(any("No <a> tag" in item for item in errors))
 
 
 if __name__ == "__main__":
