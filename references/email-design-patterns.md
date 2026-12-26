@@ -33,17 +33,37 @@
 - 正文直接从称呼、自然开场或事务说明开始；不增加邮件名称、活动名称或重复主题。
 - Subject 与 HTML Body 必须作为两个独立字段交付。
 
+## 2.1 业务内容卡：避免“只有一句话和一个链接”
+
+复杂通知开始排版前，先整理本封邮件的实际业务信息：
+
+| 内容项 | 需要说明的问题 |
+|---|---|
+| 发送背景 | 为什么现在发这封邮件？ |
+| 影响范围 | 哪些员工、服务、账户或流程受影响？ |
+| 变更明细 | 哪些内容发生变化？哪些保持不变？ |
+| 生效安排 | 何时开始？是否有过渡期？ |
+| 员工影响 | 员工会看到什么变化？原有操作是否受影响？ |
+| 所需操作 | 需要做、建议做，还是无需操作？ |
+| 查询方式 | 去哪里查看详细说明？ |
+| 支持渠道 | 遇到问题通过什么已有渠道联系？ |
+
+只呈现有来源支持的信息。没有日期、数量、制度条款、服务渠道或责任部门依据时，不得编造。
+
+**复杂度判断：** 多项变化、时间、参数或前后对照应使用表格；有生效前准备事项应单独说明；单一事项邮件则保留自然段落，不要为了形式硬加表格。复杂通知不能被压缩成“您好 + 一句话 + 链接 + 署名”。
+
 ## 3. 默认采用简洁邮件风格
 
 默认把邮件设计成专业、克制、有清楚信息层次的普通企业邮件，而不是宣传页、营销页或仪表盘。不要把“简洁”误解为“只能用纯文字”。
 
 **应该保留的实用排版能力：**
-- 适合多项信息的两列/三列表格，例如“调整项目 / 调整内容”“日期 / 事项”“原设置 / 新设置”；
-- 简洁的表头、浅灰/浅蓝底色、细边框和行分隔；
+- 适合多项信息的两列/三列表格，例如“调整项目 / 调整前 / 调整后”“时间 / 安排 / 影响范围”；
+- 3–6 行或更多必要的数据行，表头可使用浅灰/浅蓝底色，单元格可使用细边框、行分隔和适当内边距；
 - 少量强调色、粗体字段名、清楚的段落间距和普通超链接；
-- 需要时使用小标题划分“调整内容”“操作说明”“注意事项”等正文段落。
+- 需要时使用小标题划分“调整内容”“对员工的影响”“操作说明”“注意事项”等正文段落；
+- 可在真正需要员工注意的生效安排或提前操作说明前增加一个低对比度说明区，但不能使用状态徽章、倒计时框或大 CTA。
 
-表格要承载真实信息，不要只为装饰而添加。内容存在多项并列、对照、时间或参数时，优先用表格整理，避免把所有内容堆成冗长段落。
+表格要承载真实信息，不要只为装饰而添加。内容存在多项并列、对照、时间或参数时，优先用表格整理，避免把所有内容堆成冗长段落。复杂通知需要完整说明背景、变化、影响、操作和支持渠道，不得只保留一个极简表格。
 
 默认不添加以下元素：
 
@@ -86,6 +106,72 @@
 ```
 
 表格中的内容必须来自本次邮件场景或用户提供的信息，不得编造具体期限、配额、金额或政策。表格可以随场景改为一列、两列或三列；不要所有邮件都使用完全相同的表格结构。
+
+### 完整通知结构示例（基于用户提供的归档通知内容）
+
+下面只演示如何把已有事实组织得更清楚，不是所有邮件共用的模板。事实来源是用户提供的邮件样例：下周起调整归档策略、邮件满 12 个月进入“历史归档”、归档邮件大附件改为在线预览、容量入口显示近 90 天活跃邮件占用、账户总配额不变，以及建议员工提前下载需要长期阅读的邮件或添加个人标记。
+
+**Subject（独立邮件主题字段）：** 企业邮箱归档策略调整通知
+
+**正文结构：**
+- 称呼和发送背景：说明 IT 服务台为什么调整邮件归档策略。
+- 调整明细：用表格组织“调整项目 / 具体说明”，而不是将所有事实挤成一段长文字。
+- 员工需要留意的事项：单独说明长期留存邮件的提前处理建议。
+- 详情查询：在正常说明句中嵌入固定文字链接。
+- 咨询渠道和签名：使用已知的 IT 服务台、企业 IM 或内部服务门户信息。
+
+示例 HTML 片段（数据均来自上述用户样例；不添加未提供的生效日期、容量配额或政策编号）：
+
+```html
+<p style="margin:0 0 16px 0;font-size:14px;line-height:1.7;color:#333333;">各位同事：</p>
+
+<p style="margin:0 0 14px 0;font-size:14px;line-height:1.7;color:#333333;">
+为合理使用企业邮箱存储资源，IT 服务台将于下周起调整企业邮箱归档策略。调整内容及对日常使用的影响说明如下：
+</p>
+
+<h3 style="margin:20px 0 9px 0;font-size:15px;line-height:1.5;color:#333333;">调整内容</h3>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"
+       style="width:100%;border-collapse:collapse;font-family:Arial,'Microsoft YaHei',sans-serif;font-size:13px;line-height:1.6;color:#333333;">
+  <tr>
+    <th align="left" style="width:28%;padding:9px 10px;border:1px solid #d8e0e8;background:#eef2f6;font-weight:bold;">调整项目</th>
+    <th align="left" style="padding:9px 10px;border:1px solid #d8e0e8;background:#eef2f6;font-weight:bold;">具体说明</th>
+  </tr>
+  <tr>
+    <td align="left" style="padding:9px 10px;border:1px solid #d8e0e8;">邮件归档</td>
+    <td align="left" style="padding:9px 10px;border:1px solid #d8e0e8;">收件满 12 个月的邮件将自动移入“历史归档”。</td>
+  </tr>
+  <tr>
+    <td align="left" style="padding:9px 10px;border:1px solid #d8e0e8;background:#fafbfd;">附件查看</td>
+    <td align="left" style="padding:9px 10px;border:1px solid #d8e0e8;background:#fafbfd;">历史归档邮件中的大附件调整为在线预览。</td>
+  </tr>
+  <tr>
+    <td align="left" style="padding:9px 10px;border:1px solid #d8e0e8;">容量显示</td>
+    <td align="left" style="padding:9px 10px;border:1px solid #d8e0e8;">邮箱首页容量入口改为显示近 90 天活跃邮件占用。</td>
+  </tr>
+  <tr>
+    <td align="left" style="padding:9px 10px;border:1px solid #d8e0e8;background:#fafbfd;">账户配额</td>
+    <td align="left" style="padding:9px 10px;border:1px solid #d8e0e8;background:#fafbfd;">账户总配额保持不变。</td>
+  </tr>
+</table>
+
+<h3 style="margin:20px 0 8px 0;font-size:15px;line-height:1.5;color:#333333;">调整前建议处理</h3>
+<p style="margin:0 0 14px 0;font-size:14px;line-height:1.7;color:#333333;">
+如“历史归档”中有需要长期查阅的邮件，建议在策略生效前下载至本地，或为相关邮件添加个人标记，便于后续查找。
+</p>
+
+<p style="margin:0 0 14px 0;font-size:14px;line-height:1.7;color:#333333;">
+归档范围及具体说明可在此查看：<a href="link" style="color:#0563c1;text-decoration:underline;">查看归档范围说明</a>
+</p>
+
+<p style="margin:0 0 14px 0;font-size:14px;line-height:1.7;color:#333333;">
+如有疑问，可通过企业 IM 搜索“IT 服务台”服务号，或在内部服务门户的“服务请求”入口提交咨询。
+</p>
+
+<p style="margin:18px 0 0 0;font-size:14px;line-height:1.7;color:#333333;">IT 服务台</p>
+<p style="margin:4px 0 0 0;font-size:12px;line-height:1.6;color:#777777;">本邮件由内部系统自动发送，请勿直接回复。</p>
+```
+
+表格、分区小标题和浅色行底帮助快速定位信息，但整个邮件没有品牌标头、状态徽章、正文重复 Subject 或远程图片资源。
 
 ## 4. 外部邮件提醒的规则
 
