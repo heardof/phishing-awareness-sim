@@ -149,10 +149,108 @@ class ValidateSimulationEmailTests(unittest.TestCase):
             "Forbidden tag <link>",
         )
 
-    def test_rejects_style_block(self) -> None:
+    def test_accepts_embedded_style_block_in_head(self) -> None:
+        css = (
+            '<style type="text/css">'
+            'body{font-family:Arial,sans-serif;color:#333333;}'
+            '.mail-container{width:640px;max-width:100%;}'
+            '.section-title{font-size:15px;color:#176da5;font-weight:bold;}'
+            '</style>'
+        )
+        errors, _, _ = validate_html(document(anchor(), css))
+        self.assertEqual(errors, [])
+
+    def test_accepts_responsive_media_query_in_head(self) -> None:
+        css = (
+            '<style type="text/css">'
+            '.mail-container{width:640px;}'
+            '@media screen and (max-width:600px){'
+            '.mail-container{width:100% !important;}'
+            '.mobile-stack{display:block !important;width:100% !important;}'
+            '}'
+            '</style>'
+        )
+        errors, _, _ = validate_html(document(anchor(), css))
+        self.assertEqual(errors, [])
+
+    def test_rejects_style_block_outside_head(self) -> None:
+        html = (
+            '<!DOCTYPE html><html><head><meta charset="UTF-8"></head>'
+            '<body><style>p{color:red;}</style>'
+            '<table role="presentation"><tr><td>' + anchor()
+            + '</td></tr></table></body></html>'
+        )
+        self.assert_rejected(html, "allowed only inside <head>")
+
+    def test_rejects_external_resource_in_embedded_css(self) -> None:
         self.assert_rejected(
-            document(anchor(), '<style>body{color:red}</style>'),
-            "Forbidden tag <style>",
+            document(anchor(), '<style>.logo{background-image:url(https://cdn.example/logo.png);}</style>'),
+            "External resource or active CSS",
+        )
+
+    def test_rejects_import_and_font_face_in_embedded_css(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<style>@import url(https://fonts.example/a.css);</style>'),
+            "External resource or active CSS",
+        )
+        self.assert_rejected(
+            document(anchor(), '<style>@font-face{font-family:Brand;src:url(https://fonts.example/a.woff2);}</style>'),
+            "External resource or active CSS",
+        )
+
+    def test_rejects_unsupported_css_layout_property(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<style>.layout{display:flex;}</style>'),
+            "Non-email-safe centered/floating layout",
+        )
+
+    def test_rejects_unsupported_css_property_in_style_block(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<style>.layout{position:fixed;}</style>'),
+            "Non-email-safe centered/floating layout",
+        )
+
+    def test_rejects_css_property_outside_supported_subset(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<style>.layout{filter:blur(4px);}</style>'),
+            "CSS property 'filter' is not in the email-safe embedded CSS allowlist",
+        )
+
+    def test_rejects_unsupported_inline_css_property(self) -> None:
+        self.assert_rejected(
+            document('<p style="filter:blur(4px)">文本</p>' + anchor()),
+            "CSS property 'filter' is not in the email-safe CSS allowlist",
+        )
+
+    def test_rejects_css_gradient_fallback(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<style>.section{background:linear-gradient(#fff,#eee);}</style>'),
+            "CSS gradients are not a reliable email-client fallback",
+        )
+
+    def test_rejects_unclosed_embedded_css_block(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<style>.layout{color:#333333;'),
+            "Unclosed <style> block",
+        )
+
+    def test_rejects_unsupported_media_query(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<style>@media (prefers-color-scheme:dark){body{color:white;}}</style>'),
+            "Unsupported media query",
+        )
+
+    def test_rejects_unsupported_selector_in_style_block(self) -> None:
+        self.assert_rejected(
+            document(anchor(), '<style>.item::before{content:"x";}</style>'),
+            "Unsupported CSS selector",
+        )
+
+    def test_rejects_embedded_css_over_gmail_size_limit(self) -> None:
+        css = '<style>.x{color:#333333;}' + ('/*padding*/' * 1600) + '</style>'
+        self.assert_rejected(
+            document(anchor(), css),
+            "Embedded CSS exceeds 16384 characters",
         )
 
     def test_rejects_css_url(self) -> None:

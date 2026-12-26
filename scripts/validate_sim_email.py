@@ -19,7 +19,7 @@ FORBIDDEN_TAGS = {
     "iframe", "object", "embed", "applet", "foreignobject",
     "animate", "animatemotion", "animatetransform", "set", "use",
     "video", "audio", "source", "track", "base", "link",
-    "style", "svg", "img", "picture", "canvas", "portal",
+    "svg", "img", "picture", "canvas", "portal",
     "fencedframe", "map", "area",
 }
 RESOURCE_ATTRIBUTES = {
@@ -61,6 +61,33 @@ CSS_UNSAFE_LAYOUT_RE = re.compile(
     re.IGNORECASE,
 )
 
+CSS_STYLE_BLOCK_MAX_CHARS = 16384
+CSS_ALLOWED_PROPERTIES = {
+    "background", "background-color", "border", "border-bottom",
+    "border-bottom-color", "border-bottom-style", "border-bottom-width",
+    "border-collapse", "border-color", "border-left", "border-left-color",
+    "border-left-style", "border-left-width", "border-radius", "border-right",
+    "border-right-color", "border-right-style", "border-right-width",
+    "border-spacing", "border-style", "border-top", "border-top-color",
+    "border-top-style", "border-top-width", "border-width", "box-sizing",
+    "color", "display", "font", "font-family", "font-size", "font-style",
+    "font-weight", "height", "letter-spacing", "line-height", "list-style-type",
+    "margin", "margin-bottom", "margin-left", "margin-right", "margin-top",
+    "max-height", "max-width", "min-height", "min-width",
+    "mso-table-lspace", "mso-table-rspace", "padding", "padding-bottom",
+    "padding-left", "padding-right", "padding-top", "text-align",
+    "text-decoration", "text-transform", "vertical-align", "white-space",
+    "width", "word-break", "word-wrap", "overflow-wrap",
+}
+CSS_SELECTOR_TOKEN_RE = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9_-]*|\.[a-zA-Z_][a-zA-Z0-9_-]*|#[a-zA-Z_][a-zA-Z0-9_-]*)$")
+CSS_MEDIA_CONDITION_RE = re.compile(
+    r"^(?:(?:only\s+)?(?:screen|all))"
+    r"(?:\s+and\s+\((?:min|max)-(?:device-)?width\s*:\s*\d{2,4}px\))*$",
+    re.IGNORECASE,
+)
+CSS_DISPLAY_VALUES = {"block", "inline", "inline-block", "table", "table-row", "table-cell", "none"}
+
+
 
 def is_safe_href(href: str) -> tuple[bool, str]:
     """Accept only the user's exact fixed anchor value."""
@@ -81,14 +108,29 @@ class EmailSafetyParser(HTMLParser):
         self.has_utf8_meta = False
         self.body_text: list[str] = []
         self.in_body = False
+        self.in_head = False
+        self._style_depth = 0
+        self._style_buffer: list[str] = []
+        self._style_total_chars = 0
         self._current_anchor: dict[str, str] | None = None
 
-    def _inspect_css(self, css: str, location: str) -> None:
+    def _inspect_css(self, css: str, location: str, check_properties: bool = True) -> None:
         if CSS_EXTERNAL_OR_ACTIVE_RE.search(css):
             self.errors.append(
                 f"External resource or active CSS detected in {location}; "
                 "only self-contained inline CSS is permitted."
             )
+        if check_properties:
+            for declaration in css.split(";"):
+                if ":" not in declaration:
+                    continue
+                property_name = declaration.split(":", 1)[0].strip().lower()
+                if property_name and property_name not in CSS_ALLOWED_PROPERTIES:
+                    self.errors.append(
+                        f"CSS property {property_name!r} is not in the email-safe CSS allowlist ({location})."
+                    )
+        if re.search(r"(?:linear|radial|conic)-gradient\s*\(", css, re.IGNORECASE):
+            self.errors.append(f"CSS gradients are not a reliable email-client fallback ({location}).")
         if CSS_NON_LEFT_ALIGNMENT_RE.search(css):
             self.errors.append(
                 f"Non-left alignment or centered container detected in {location}."
@@ -98,8 +140,98 @@ class EmailSafetyParser(HTMLParser):
                 f"Non-email-safe centered/floating layout detected in {location}."
             )
 
+    @staticmethod
+    def _matching_brace(source: str, opening: int) -> int:
+        depth = 0
+        for index in range(opening, len(source)):
+            if source[index] == "{":
+                depth += 1
+            elif source[index] == "}":
+                depth -= 1
+                if depth == 0:
+                    return index
+        return -1
+
+    def _inspect_stylesheet(self, css: str) -> None:
+        """Allow a deliberately small, email-safe CSS subset in <head>."""
+        if len(css) > CSS_STYLE_BLOCK_MAX_CHARS:
+            self.errors.append(
+                f"Embedded CSS exceeds {CSS_STYLE_BLOCK_MAX_CHARS} characters; "
+                "keep the Gmail style block within its documented limit."
+            )
+        cleaned = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+        self._inspect_css(cleaned, "<style> block", check_properties=False)
+
+        def parse_rules(source: str, location: str) -> None:
+            index = 0
+            while index < len(source):
+                while index < len(source) and (source[index].isspace() or source[index] == ";"):
+                    index += 1
+                if index >= len(source):
+                    break
+
+                opening = source.find("{", index)
+                if opening < 0:
+                    if source[index:].strip():
+                        self.errors.append(f"Malformed CSS rule in {location}.")
+                    return
+                prelude = source[index:opening].strip()
+                closing = self._matching_brace(source, opening)
+                if closing < 0:
+                    self.errors.append(f"Unclosed CSS block in {location}.")
+                    return
+                block = source[opening + 1:closing]
+
+                if prelude.lower().startswith("@media"):
+                    condition = prelude[6:].strip()
+                    if not CSS_MEDIA_CONDITION_RE.fullmatch(condition):
+                        self.errors.append(
+                            f"Unsupported media query in {location}: {condition!r}. "
+                            "Use only screen/all with min-width or max-width in px."
+                        )
+                    parse_rules(block, f"{location} @media")
+                elif prelude.startswith("@"):
+                    self.errors.append(
+                        f"Unsupported CSS at-rule in {location}: {prelude!r}."
+                    )
+                else:
+                    selectors = [part.strip() for part in prelude.split(",")]
+                    for selector in selectors:
+                        tokens = selector.split()
+                        if not tokens or not all(CSS_SELECTOR_TOKEN_RE.fullmatch(token) for token in tokens):
+                            self.errors.append(
+                                f"Unsupported CSS selector in {location}: {selector!r}. "
+                                "Use simple element, class, or id selectors only."
+                            )
+                            break
+
+                    for declaration in block.split(";"):
+                        declaration = declaration.strip()
+                        if not declaration:
+                            continue
+                        if ":" not in declaration:
+                            self.errors.append(f"Malformed CSS declaration in {location}: {declaration!r}.")
+                            continue
+                        prop, value = declaration.split(":", 1)
+                        prop = prop.strip().lower()
+                        value = value.strip()
+                        if prop not in CSS_ALLOWED_PROPERTIES:
+                            self.errors.append(
+                                f"CSS property {prop!r} is not in the email-safe embedded CSS allowlist."
+                            )
+                        if prop == "display" and value.lower().replace("!important", "").strip() not in CSS_DISPLAY_VALUES:
+                            self.errors.append(f"Unsupported display value in embedded CSS: {value!r}.")
+                        if not value:
+                            self.errors.append(f"Empty CSS value for {prop!r} in {location}.")
+
+                index = closing + 1
+
+        parse_rules(cleaned, "<style> block")
+
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         tag_l = tag.lower()
+        if tag_l == "head":
+            self.in_head = True
         if tag_l == "body":
             self.in_body = True
         raw_tag = self.get_starttag_text() or ""
@@ -110,6 +242,15 @@ class EmailSafetyParser(HTMLParser):
             self.errors.append(
                 f"Forbidden tag <{tag_l}> detected; pure HTML + inline CSS mode is required."
             )
+
+        if tag_l == "style":
+            if not self.in_head:
+                self.errors.append("Embedded <style> blocks are allowed only inside <head>.")
+            style_type = attr_map.get("type", "").strip().lower()
+            if style_type not in {"", "text/css"}:
+                self.errors.append("Embedded <style> must use type=text/css when a type is specified.")
+            self._style_depth += 1
+            self._style_buffer = []
 
         if tag_l in BODY_PRIMARY_HEADING_TAGS:
             self.errors.append(
@@ -192,15 +333,27 @@ class EmailSafetyParser(HTMLParser):
         self.handle_endtag(tag)
 
     def handle_data(self, data: str) -> None:
+        if self._style_depth:
+            self._style_buffer.append(data)
+            return
         if self.in_body:
             self.body_text.append(data)
         if self._current_anchor is not None:
             self._current_anchor["text"] += data
 
     def handle_endtag(self, tag: str) -> None:
-        if tag.lower() == "body":
+        tag_l = tag.lower()
+        if tag_l == "style" and self._style_depth:
+            css = "".join(self._style_buffer)
+            self._style_total_chars += len(css)
+            self._inspect_stylesheet(css)
+            self._style_buffer = []
+            self._style_depth = 0
+        if tag_l == "head":
+            self.in_head = False
+        if tag_l == "body":
             self.in_body = False
-        if tag.lower() == "a" and self._current_anchor is not None:
+        if tag_l == "a" and self._current_anchor is not None:
             anchor = self._current_anchor
             text = " ".join(anchor["text"].split())
             label = anchor["aria_label"]
@@ -232,8 +385,16 @@ def validate_html(
     except Exception as exc:  # Fail closed on malformed HTML.
         parser.errors.append(f"HTML parsing failed: {exc}")
 
+    if parser._style_depth:
+        parser.errors.append("Unclosed <style> block; embedded CSS must be properly closed inside <head>.")
+
     errors = list(parser.errors)
     warnings = list(parser.warnings)
+
+    if parser._style_total_chars > CSS_STYLE_BLOCK_MAX_CHARS:
+        errors.append(
+            f"Total embedded CSS exceeds {CSS_STYLE_BLOCK_MAX_CHARS} characters."
+        )
 
     if subject:
         normalized_subject = " ".join(subject.split()).casefold()
