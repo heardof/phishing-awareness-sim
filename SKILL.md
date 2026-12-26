@@ -137,7 +137,7 @@ description: >-
 生成实际 HTML 后，必须运行：
 
 ```bash
-python scripts/validate_sim_email.py generated_email.html
+python scripts/validate_sim_email.py generated_email.html --subject "本封邮件的 Subject"
 python -m unittest discover -s tests -v
 ```
 
