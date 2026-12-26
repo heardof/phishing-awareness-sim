@@ -474,5 +474,19 @@ class ValidateSimulationEmailTests(unittest.TestCase):
         self.assertTrue(any("only permitted href value is exactly" in item for item in errors))
 
 
+    def test_rejects_delivery_metadata_before_html(self) -> None:
+        html = "邮件类型：外部电子发票通知\n发件方：云票通电子发票服务\n" + document("<p>电子发票已开具。</p>")
+        self.assert_rejected(html, "must start with <!DOCTYPE html>")
+
+    def test_rejects_markdown_html_fences(self) -> None:
+        html = "```html\n" + document("<p>电子发票已开具。</p>") + "\n```"
+        self.assert_rejected(html, "must start with <!DOCTYPE html>")
+
+    def test_rejects_explanatory_preamble_before_doctype(self) -> None:
+        html = "HTML 邮件正文如下：\n" + document("<p>电子发票已开具。</p>")
+        self.assert_rejected(html, "must start with <!DOCTYPE html>")
+
+
+
 if __name__ == "__main__":
     unittest.main()

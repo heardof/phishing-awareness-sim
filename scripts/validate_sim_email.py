@@ -383,6 +383,19 @@ def validate_html(
     Set require_link=True only when the email specification requires a link.
     When Subject is supplied, reject an exact duplicate in the rendered body.
     """
+    # The validator accepts an HTML file, not a chat transcript or Markdown wrapper.
+    stripped = html_text.strip()
+    if not stripped.lower().startswith("<!doctype html"):
+        output_errors = [
+            "HTML file must start with <!DOCTYPE html>; do not include metadata labels or Markdown fences."
+        ]
+    else:
+        output_errors = []
+    if re.search(r"^\s*```", html_text, re.MULTILINE):
+        output_errors.append("Markdown code fences are presentation syntax and must not be stored in the HTML file.")
+    doctype_index = html_text.lower().find("<!doctype html")
+    if doctype_index > 0 and html_text[:doctype_index].strip():
+        output_errors.append("Remove all delivery metadata and explanatory text before the HTML document.")
     parser = EmailSafetyParser()
     try:
         parser.feed(html_text)
@@ -393,7 +406,7 @@ def validate_html(
     if parser._style_depth:
         parser.errors.append("Unclosed <style> block; embedded CSS must be properly closed inside <head>.")
 
-    errors = list(parser.errors)
+    errors = list(output_errors) + list(parser.errors)
     warnings = list(parser.warnings)
 
     if parser._style_total_chars > CSS_STYLE_BLOCK_MAX_CHARS:
