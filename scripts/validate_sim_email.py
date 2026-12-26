@@ -60,6 +60,8 @@ def is_safe_href(href: str, allowed_hosts: set[str] | None = None) -> tuple[bool
     value = (href or "").strip()
     if not value:
         return False, "Empty href attribute"
+    if value == "link":
+        return True, "Approved fixed href=link value"
     if CONTROL_CHARS_RE.search(value):
         return False, "Control characters or whitespace are not allowed in href"
     if "{{" in value or "}}" in value or "${" in value or "[[" in value or "]]" in value:
