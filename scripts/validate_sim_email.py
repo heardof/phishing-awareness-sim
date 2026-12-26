@@ -79,10 +79,10 @@ CSS_ALLOWED_PROPERTIES = {
     "text-decoration", "text-transform", "vertical-align", "white-space",
     "width", "word-break", "word-wrap", "overflow-wrap",
 }
-CSS_SELECTOR_TOKEN_RE = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9_-]*|\\.[a-zA-Z_][a-zA-Z0-9_-]*|#[a-zA-Z_][a-zA-Z0-9_-]*)$")
+CSS_SELECTOR_TOKEN_RE = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9_-]*|\.[a-zA-Z_][a-zA-Z0-9_-]*|#[a-zA-Z_][a-zA-Z0-9_-]*)$")
 CSS_MEDIA_CONDITION_RE = re.compile(
-    r"^(?:(?:only\\s+)?(?:screen|all))"
-    r"(?:\\s+and\\s+\\((?:min|max)-(?:device-)?width\\s*:\\s*\\d{2,4}px\\))*$",
+    r"^(?:(?:only\s+)?(?:screen|all))"
+    r"(?:\s+and\s+\((?:min|max)-(?:device-)?width\s*:\s*\d{2,4}px\))*$",
     re.IGNORECASE,
 )
 CSS_DISPLAY_VALUES = {"block", "inline", "inline-block", "table", "table-row", "table-cell", "none"}
@@ -143,7 +143,7 @@ class EmailSafetyParser(HTMLParser):
 
     def _inspect_stylesheet(self, css: str) -> None:
         """Allow a deliberately small, email-safe CSS subset in <head>."""
-        cleaned = re.sub(r"/\\*.*?\\*/", "", css, flags=re.DOTALL)
+        cleaned = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
         if len(cleaned) > CSS_STYLE_BLOCK_MAX_CHARS:
             self.errors.append(
                 f"Embedded CSS exceeds {CSS_STYLE_BLOCK_MAX_CHARS} characters; "
