@@ -219,7 +219,7 @@ class ValidateSimulationEmailTests(unittest.TestCase):
     def test_rejects_unclosed_embedded_css_block(self) -> None:
         self.assert_rejected(
             document(anchor(), '<style>.layout{color:#333333;'),
-            "Unclosed CSS block",
+            "Unclosed <style> block",
         )
 
     def test_rejects_unsupported_media_query(self) -> None:
