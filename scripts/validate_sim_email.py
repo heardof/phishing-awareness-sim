@@ -88,9 +88,8 @@ def is_safe_href(href: str, allowed_hosts: set[str] | None = None) -> tuple[bool
 class EmailSafetyParser(HTMLParser):
     """Inspect HTML tags, anchor syntax, embedded resources, CSS and alignment."""
 
-    def __init__(self, pure_html: bool = True, allowed_hosts: set[str] | None = None) -> None:
+    def __init__(self, allowed_hosts: set[str] | None = None) -> None:
         super().__init__(convert_charrefs=True)
-        self.pure_html = pure_html
         self.allowed_hosts = allowed_hosts or set()
         self.errors: list[str] = []
         self.warnings: list[str] = []
@@ -121,11 +120,9 @@ class EmailSafetyParser(HTMLParser):
             self.errors.append(f"Forbidden tag <{tag_l}> detected.")
 
         if tag_l == "img":
-            message = "Image tags are disabled by default; use inline table-based elements instead."
-            if self.pure_html:
-                self.errors.append(message)
-            else:
-                self.warnings.append(message)
+            self.errors.append(
+                "Image tags are not allowed; use text or optional inline table-based icons."
+            )
 
         if tag_l == "svg":
             self._svg_depth += 1
@@ -254,11 +251,10 @@ class EmailSafetyParser(HTMLParser):
 
 def validate_html(
     html_text: str,
-    pure_html: bool = True,
     allowed_hosts: set[str] | None = None,
 ) -> tuple[list[str], list[str], list[dict[str, str]]]:
     """Return (errors, warnings, anchors) for an email HTML document."""
-    parser = EmailSafetyParser(pure_html=pure_html, allowed_hosts=allowed_hosts)
+    parser = EmailSafetyParser(allowed_hosts=allowed_hosts)
     try:
         parser.feed(html_text)
         parser.close()
@@ -303,11 +299,6 @@ def main(argv: list[str]) -> int:
         default=[],
         help="Explicitly allow a company-owned internal hostname (repeatable).",
     )
-    arg_parser.add_argument(
-        "--allow-img",
-        action="store_true",
-        help="Allow img tags (not recommended; external image sources remain prohibited).",
-    )
     args = arg_parser.parse_args(argv)
 
     target = Path(args.html_file)
@@ -324,7 +315,6 @@ def main(argv: list[str]) -> int:
     allowed_hosts = {host.strip().lower().rstrip(".") for host in args.allowed_host if host.strip()}
     errors, warnings, anchors = validate_html(
         content,
-        pure_html=not args.allow_img,
         allowed_hosts=allowed_hosts,
     )
 
