@@ -49,6 +49,19 @@ def full_reviews(*, security_clear=True, hard_stop=False, scenario_score=20, aud
     } for role in ROLE_SPECS]
 
 class MultiAgentRuntimeContractTests(unittest.TestCase):
+    def test_skill_is_platform_agnostic_and_api_key_is_optional(self):
+        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        guide = (ROOT / "references" / "multi-agent-runtime.md").read_text(encoding="utf-8")
+        self.assertIn("平台无关的执行方式", skill)
+        self.assertIn("不得把 OpenAI", skill)
+        self.assertIn("用户在 AI 对话中要求使用本 Skill 时", skill)
+        self.assertIn("单模型多视角评审，非独立 Agent", skill)
+        self.assertIn("不是 Skill 的使用前置条件", readme)
+        self.assertIn("Skill 对话内使用不需要 API Key", guide)
+        self.assertIn("仅适用于主动选择", guide)
+        self.assertNotIn("必须真实调用独立 Agent：执行 python scripts/run_expert_panel.py", skill)
+
     def test_six_reviewers_are_independent_roles_with_all_100_points_assigned(self):
         self.assertEqual(len(ROLE_SPECS), 6)
         self.assertEqual(sum(sum(r.score_limits.values()) for r in ROLE_SPECS), 100)
