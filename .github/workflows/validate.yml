@@ -14,11 +14,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install multi-agent runtime dependencies
-        run: python -m pip install -r requirements-agent-runtime.txt
-      - name: Verify Agents SDK runtime imports
-        run: python -c "from agents import Agent, ModelSettings, RunConfig, Runner, WebSearchTool, set_tracing_disabled; print('Agents SDK import OK')"
-      - name: Check multi-agent runner configuration
+      - name: Check optional CLI dry-run without API credentials
         run: python scripts/run_expert_panel.py --dry-run
       - name: Compile Python scripts
         run: python -m compileall -q scripts tests

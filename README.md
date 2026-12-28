@@ -74,25 +74,32 @@ python scripts/render_table_icon.py --preset shield
 - 全员邮件必须通过关联性评分门槛；与普通员工无关的行业报告、宏观新闻不得直接包装成全员必读邮件。
 
 
-## 多 Agent 实际运行
+## 跨平台 AI 执行方式
 
-本仓库包含真实运行器：1 个主设计 Agent + 6 个独立评审 Agent，六个评审并行执行；安全治理专家拥有独立否决权。它不是单模型的顺序角色扮演。
+本仓库是平台无关的 Skill。将 Skill 文件夹安装到支持自定义 Skill/Agent 指令的 AI 平台后，可由该平台直接读取执行；不要求用户安装 Python、不要求配置 OpenAI API Key，也不限定模型厂商。
 
-安装与运行见 [多 Agent 实际运行指南](references/multi-agent-runtime.md)。
+执行时按平台能力自动选择：
+- 平台有原生子 Agent/独立会话：使用其原生能力，分离主设计与六个评审角色；支持并发时并发执行。
+- 平台没有独立 Agent：当前模型完成设计后，按六个专家视角分别评审，并明确标注“单模型多视角评审，非独立 Agent”。
+- 只有用户主动选择命令行独立运行时，才使用下方可选 CLI 适配器。
 
-快速启动（Windows PowerShell）：
+### 可选：独立命令行多 Agent 运行器
+
+命令行运行器是额外适配器，不是 Skill 的使用前置条件。它目前基于 OpenAI Agents SDK，因此需要 Python 3.12、安装 `requirements-agent-runtime.txt`，以及当前 OpenAI API 项目可调用的 API Key。ChatGPT 订阅不等同于 API 额度；仅在选择此 CLI 模式时才会产生独立 API 调用费用。
+
+Windows PowerShell 示例（仅 CLI 用户需要）：
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-agent-runtime.txt
 $env:OPENAI_API_KEY = "你的 API Key"
+$env:OPENAI_MODEL = "你的 API 项目已开通的模型"
 python scripts/run_expert_panel.py --dry-run
 python scripts/run_expert_panel.py brief.md
 ```
 
-API Key 不得提交到仓库。ChatGPT 订阅与 API 计费独立；多 Agent 并行会产生多次模型 API 调用。运行器只生成和评审，不发送邮件。
-
+API Key 只能保存在当前终端/安全凭据管理器中，不得写入仓库、Skill、脚本、brief 或提交记录。运行器只生成和评审，不发送邮件。其他平台如需 CLI 适配，应实现各自的模型连接器；不得要求所有平台统一使用 OpenAI API。
 
 ## 邮件选题和正文篇幅
 
